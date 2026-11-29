@@ -100,6 +100,8 @@ export interface PrivateStorage {
   get(path: string): Promise<Uint8Array | null>;
   remove(path: string): Promise<void>;
 }
+/** 4 MiB: safely under Vercel's 4.5 MB function request/response body limit. */
+export const VERCEL_BODY_CAP = 4 * 1024 * 1024;
 export function storageConfig(
   env: Record<string, string | undefined> = process.env,
 ) {
@@ -129,7 +131,15 @@ export function storageConfig(
       maxBytes > 20 * 1024 * 1024
     )
       throw new Error();
-    return { url: url.origin, key, bucket, maxBytes };
+    // Vercel Functions reject request/response bodies over 4.5 MB. Uploads
+    // and downloads pass through the function, so cap the effective limit
+    // below it; the UI reads this value and checks files before sending.
+    return {
+      url: url.origin,
+      key,
+      bucket,
+      maxBytes: env.VERCEL ? Math.min(maxBytes, VERCEL_BODY_CAP) : maxBytes,
+    };
   } catch {
     throw new ApiError(
       503,

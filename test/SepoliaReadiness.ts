@@ -112,6 +112,33 @@ describe("Sepolia readiness (in-process rehearsal, chain 11155111)", async () =>
     assert.throws(() => parseLocalDeployment(parsed), /Unsupported deployment/);
   });
 
+  it("exports consistently through a provider limited to tiny eth_getLogs ranges", async () => {
+    // 2-block chunks force chunk boundaries throughout the deployment range;
+    // every one-time configuration event must still be found exactly once.
+    const finalized = await client.getBlock({ blockTag: "finalized" });
+    const constrained = await verifyPublicDeployment(
+      connection.viem,
+      addresses,
+      compiled,
+      {
+        deploymentId: "trustlayer-sepolia-rehearsal",
+        firstBlock: 1n,
+        lastBlock: head,
+        fresh: false,
+        logOptions: { initialChunk: 2n, maxChunk: 2n },
+      },
+    );
+    assert.deepEqual(
+      constrained.verification.configurationEventCounts,
+      [1, 1, 1, 1],
+    );
+    assert.equal(
+      constrained.verifiedBlock.number,
+      finalized.number!.toString(),
+    );
+    assert.equal(constrained.verifiedBlock.hash, finalized.hash);
+  });
+
   it("refuses to export before the deployment is finalized", async () => {
     await assert.rejects(
       verifyPublicDeployment(connection.viem, addresses, compiled, {

@@ -9,6 +9,7 @@ import {
   type SupportedChainId,
 } from "../../packages/contracts/src/index.js";
 import type { CompiledContracts } from "./artifacts.js";
+import type { PaginateOptions } from "../../packages/contracts/src/logs.js";
 import {
   deploymentPath,
   readIgnitionAddresses,
@@ -98,6 +99,7 @@ export async function verifyPublicDeployment(
     firstBlock: bigint;
     lastBlock: bigint;
     fresh: boolean;
+    logOptions?: PaginateOptions;
   },
 ) {
   const client = await viem.getPublicClient();
@@ -115,5 +117,6 @@ export async function verifyPublicDeployment(
     fresh: options.fresh,
     snapshotBlock: finalized.number,
     deploymentBlock: options.firstBlock,
+    logOptions: options.logOptions,
   });
 }

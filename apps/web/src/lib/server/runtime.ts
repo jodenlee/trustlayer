@@ -10,6 +10,10 @@ import {
 } from "../blockchain/deployment";
 import { activeNetwork } from "../blockchain/network";
 import { serverRpcUrl } from "./network";
+import {
+  PUBLIC_VERIFICATION_TTL_MS,
+  memoizeVerification,
+} from "./verification-cache";
 import { postgresDatabase } from "./db";
 import { authOrigin, databaseConfig } from "./config";
 import { chainAuthority } from "./chain";
@@ -28,7 +32,7 @@ function backend() {
       console.error("TrustLayer idle database connection failed"),
     );
     const db = postgresDatabase(pool);
-    const chain = chainAuthority(async () => {
+    const load = async () => {
       const manifest = validateManifest(
         JSON.parse(
           await readFile(
@@ -38,14 +42,22 @@ function backend() {
         ),
       );
       const client = createPublicClient({
+        // Bounded so a slow provider cannot exhaust function duration limits.
         transport: http(serverRpcUrl(), {
-          timeout: activeNetwork.kind === "local" ? 5000 : 15_000,
-          retryCount: activeNetwork.kind === "local" ? 0 : 2,
+          timeout: activeNetwork.kind === "local" ? 5000 : 10_000,
+          retryCount: activeNetwork.kind === "local" ? 0 : 1,
         }),
       });
       await verifyManifest(client, manifest);
       return { manifest, client };
-    });
+    };
+    // Local chains are verified on every request (they can be reset);
+    // public deployments reuse a successful verification briefly.
+    const chain = chainAuthority(
+      activeNetwork.kind === "local"
+        ? load
+        : memoizeVerification(load, PUBLIC_VERIFICATION_TTL_MS),
+    );
     service = new BackendService(
       db,
       origin,

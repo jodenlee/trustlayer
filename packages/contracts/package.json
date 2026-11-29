@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./metadata": "./src/names.ts",
+    "./logs": "./src/logs.ts",
     "./abi/*": "./generated/abi/*.json",
     "./deployments/*": "./generated/deployments/*.json",
     "./inventory": "./generated/inventory.json"

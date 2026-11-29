@@ -14,6 +14,7 @@ TrustLayer now has an explicit network registry (`packages/contracts/src/names.t
 | Server RPC                     | loopback                                                            | `TRUSTLAYER_SERVER_RPC_URL` (may hold a provider key; server-only), falls back to the browser RPC                                                                               |
 | Confirmations / receipt window | 1 / 60 s                                                            | 2 / 5 min, 4 s polling, retries                                                                                                                                                 |
 | Event-history start            | binary search with `getCode` (needs historical state)               | `deploymentBlock` from the manifest (public non-archive RPCs cannot serve old state)                                                                                            |
+| Event queries                  | same paginator, one request per page                                | adaptive `paginateLogs` (10-block providers supported), one multi-address query per chunk, retries/backoff, explicit errors                                                     |
 | Stuck-transaction diagnosis    | `txpool_content` + nonce-gap watcher + `dev:drop-queued`            | not used (public mempools are not inspectable); writes are still refused while the wallet's pending nonce exceeds its latest nonce                                              |
 | Export                         | `scripts/export-contracts.ts` (unchanged)                           | `scripts/export-public.ts`: read-only, refuses until the deployment is finalized, every read pinned to one block, logs bounded from `deploymentBlock`                           |
 | SIWE / sessions                | chain 31337                                                         | chain 11155111. `BackendService` takes the served chain ID; sessions store and check it, so a session from one network is never valid on another                                |
@@ -63,7 +64,29 @@ Use two endpoints:
 - **Server/deployer RPC:** a provider account (Alchemy/Infura/QuickNode or similar) with an API key, used by Hardhat (`SEPOLIA_RPC_URL`) and optionally the server (`TRUSTLAYER_SERVER_RPC_URL`).
 - **Browser RPC:** a public key-free endpoint, or a second provider key locked to your site's origin. Read traffic from every visitor goes here.
 
-Both must support `eth_getLogs` over at least 200-block ranges, the `finalized` block tag, and EIP-1559 fee estimation. The preflight checks all three. Wallet transactions are sent by MetaMask through its own RPC, not through TrustLayer's.
+Requirements for every TrustLayer RPC (browser, server, deployer):
+
+- `eth_getLogs` **filtered by contract address**. Some public endpoints (e.g. publicnode) reject address-less queries; TrustLayer always filters.
+- Any `eth_getLogs` block-range limit is fine. TrustLayer pages event queries through `paginateLogs` (`packages/contracts/src/logs.ts`):
+  - it starts with 200-block chunks and shrinks when the provider rejects a range, using the provider's suggested range when given (Alchemy's free tier allows **10 blocks**)
+  - it remembers the learned limit, so later queries never re-trigger rejections
+  - it retries rate limits and transient failures with bounded exponential backoff (500 ms base, 8 s cap, 4 retries)
+  - it de-duplicates by block hash and log index, returns logs in chain order, and stays sequential (paced at 120 ms on public networks) with a hard request budget
+  - persistent failures become a clear error in the UI ("rate-limiting…", "could not be reached…"), never an empty history
+- The `finalized` block tag (export anchor) and EIP-1559 fee estimation.
+
+Cost of a 10-block limit: one 200-block activity page needs **20 requests** instead of 1. The deployment export needs about 4 × ⌈range ÷ 10⌉ requests, roughly 40–60 for a typical deployment plus finality window. Acceptable, but a provider without the 10-block cap (paid tier, or a key-free endpoint such as publicnode) is faster.
+
+Check the hosted RPCs at any time (read-only, needs no keystore, prints hostnames only):
+
+```powershell
+$env:TRUSTLAYER_WEB_ENV_FILE = 'sepolia.env'
+npm.cmd run sepolia:rpc-logs
+```
+
+For each RPC, the check retrieves a full 200-block window through pagination and reports the detected range limit and request budget. It also proves there are no gaps, duplicates or reordering at chunk boundaries: a 25-block window fetched in chunks must match the same window fetched one block at a time. `sepolia:preflight` runs the same check against the deployer RPC and, with `TRUSTLAYER_WEB_ENV_FILE`, the browser and server RPCs. Before deployment it queries a busy Sepolia contract (WETH) so boundaries see real events; afterwards, TrustLayer's own contracts.
+
+Wallet transactions are sent by MetaMask through its own RPC, not through TrustLayer's.
 
 ## 4. Safe wallet setup
 
@@ -101,7 +124,8 @@ npm.cmd run sepolia:rehearse
 # 3. Live preflight (read-only): chain, RPC, deployer balance/nonce, cost, artifacts, conflicts
 $env:TRUSTLAYER_DEPLOYMENT_ID = 'trustlayer-sepolia-1'
 $env:TRUSTLAYER_WEB_ENV_FILE = 'C:\secure\trustlayer-sepolia.env'   # hosted env file, checked by key only
-npm.cmd run sepolia:preflight           # must print READY
+npm.cmd run sepolia:rpc-logs            # hosted browser/server RPCs: paginated event history works
+npm.cmd run sepolia:preflight           # must print READY (asks for the keystore password)
 
 # 4. Deploy the unchanged Phase2D module (SENDS TRANSACTIONS — run only after approval)
 npx.cmd hardhat ignition deploy ignition/modules/Phase2D.ts --network sepolia --deployment-id trustlayer-sepolia-1
@@ -174,7 +198,7 @@ Build-time configuration (`apps/web/.env.example` documents it):
 
 What changes in a Sepolia build:
 
-- `contracts:sync` publishes `public/deployments/11155111.json`, and the app loads that file.
+- `contracts:sync` publishes `public/deployments/11155111.json`, and the app loads that file. Since the Vercel hosting stage, a Sepolia (or any Vercel) build **fails** if `packages/contracts/generated/deployments/11155111.json` is missing or structurally invalid, instead of shipping a placeholder; see `docs/VERCEL_DEPLOYMENT.md`.
 - The app refuses a manifest for any other chain.
 - The wallet is asked to switch to Sepolia, with labels naming it.
 - Transactions get explorer links.
@@ -245,3 +269,18 @@ Executed 2026-11-29 on Windows (Node 25.6.1, Hardhat 3.22.0, Anvil 1.7.1, Chrome
 3. A funded dedicated deployer key in the keystore.
 4. `ETHERSCAN_API_KEY`.
 5. A hosted environment file that passes `sepolia:preflight`: HTTPS `AUTH_ORIGIN`, a key-free browser RPC, chain ID 11155111, no owner URL.
+
+### RPC compatibility fix (2026-11-29)
+
+Root cause, confirmed with a read-only probe (hostnames only): the configured Alchemy endpoints reject `eth_getLogs` spans over 10 blocks (HTTP 400, `-32600`, "Under the Free tier plan… up to a 10 block range"). The old preflight check asked for `latest − 10 … latest`, which is 11 blocks inclusive. More importantly, the app's 200-block history pages and the export's deployment-range event reads would also have failed on that provider. The key-free browser endpoint (publicnode) instead rejects `eth_getLogs` without an address filter. TrustLayer always filters, and the check now does too.
+
+| Check                                                              | Result                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm.cmd run sepolia:rpc-logs` (live, read-only)                   | browser RPC (publicnode): 200-block window in 1 request, no limit detected, boundaries consistent. Server RPC (Alchemy free tier): **10-block limit learned automatically**, 200-block window in 21 requests (1 rejected + 20), boundaries consistent (chunked = single-block). Both returned identical logs |
+| `npm.cmd test`                                                     | **231 passing** (19 new in `test/LogPagination.ts`; 1 new constrained-provider export test in `test/SepoliaReadiness.ts`)                                                                                                                                                                                    |
+| `npm.cmd --prefix apps/web run test:unit`                          | **268 passed**, 0 failed (2 new in `unit/history.test.ts`; 2 existing history tests updated to the single multi-address query while asserting the same page bounds, contract coverage and density guard)                                                                                                     |
+| Root and app typecheck, lint, format, build                        | all pass                                                                                                                                                                                                                                                                                                     |
+| Browser suite                                                      | Targeted run of all affected specs (arbitration, escrow, files, confirmation): **162 passed**. Final full run: 364 passed, 5 failed — all desktop `arbitration.spec` waits for "Confirmed" (receipt path, unchanged), and `arbitration.spec` desktop ×3 then passed **72/72**                                |
+| Four EVM integration workflows, `verify:nonce`, `sepolia:rehearse` | pass                                                                                                                                                                                                                                                                                                         |
+
+Not run here: `npm.cmd run sepolia:preflight` against the real deployer RPC needs the interactive keystore password; run it yourself.

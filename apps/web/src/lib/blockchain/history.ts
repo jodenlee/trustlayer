@@ -7,8 +7,25 @@ import {
 import { decodeEventLog, type Address, type Hash } from "viem";
 import type { ContractClients } from "./types";
 import type { ReadClient } from "./projects";
+import {
+  paginateLogs,
+  type LogRangeMemo,
+  type PaginateOptions,
+} from "@trustlayer/contracts/logs";
+import { isLocalNetwork } from "./network";
 
 export const HISTORY_BLOCK_PAGE = 200n;
+/** The browser RPC's learned eth_getLogs limit, shared by every history page. */
+const historyRangeMemo: LogRangeMemo = {};
+export const historyLogOptions: PaginateOptions = isLocalNetwork
+  ? { initialChunk: HISTORY_BLOCK_PAGE, memo: historyRangeMemo, maxRetries: 1 }
+  : {
+      initialChunk: HISTORY_BLOCK_PAGE,
+      memo: historyRangeMemo,
+      // Sequential and gently paced for free-tier compute-unit limits.
+      minIntervalMs: 120,
+      maxRequests: 400,
+    };
 export interface HistoryEntry {
   id: string;
   kind: string;
@@ -66,32 +83,42 @@ export async function readHistoryPage(
       fromBlock: start,
       toBlock: latest,
     };
-  const [escrowLogs, approvals, arbitrationLogs, registryLogs] =
-    await Promise.all([
-      client.getLogs({
-        address: contracts.TrustEscrow.address,
-        fromBlock,
-        toBlock: latest,
-      }),
-      client.getContractEvents({
-        ...contracts.MockUSD,
-        eventName: "Approval",
-        args: { owner: account },
-        fromBlock,
-        toBlock: latest,
-        strict: true,
-      }),
-      client.getLogs({
-        address: contracts.DisputeArbitration.address,
-        fromBlock,
-        toBlock: latest,
-      }),
-      client.getLogs({
-        address: contracts.JurorRegistry.address,
-        fromBlock,
-        toBlock: latest,
-      }),
-    ]);
+  // One multi-address query per chunk, paginated to the provider's limits
+  // (e.g. 10-block eth_getLogs ranges on free public RPC tiers). Failures
+  // surface as errors; an RPC problem is never shown as empty history.
+  const addresses = [
+    contracts.TrustEscrow.address,
+    contracts.MockUSD.address,
+    contracts.DisputeArbitration.address,
+    contracts.JurorRegistry.address,
+  ];
+  const { logs } = await paginateLogs(
+    (from, to) =>
+      client.getLogs({ address: addresses, fromBlock: from, toBlock: to }),
+    fromBlock,
+    latest,
+    historyLogOptions,
+  );
+  const byAddress = (address: Address) =>
+    logs.filter((log) => log.address.toLowerCase() === address.toLowerCase());
+  const escrowLogs = byAddress(contracts.TrustEscrow.address);
+  const arbitrationLogs = byAddress(contracts.DisputeArbitration.address);
+  const registryLogs = byAddress(contracts.JurorRegistry.address);
+  const approvals = byAddress(contracts.MockUSD.address).flatMap((log) => {
+    try {
+      const event = decodeEventLog({
+        abi: MockUSDAbi,
+        data: log.data,
+        topics: log.topics,
+      });
+      return event.eventName === "Approval" &&
+        event.args.owner.toLowerCase() === account.toLowerCase()
+        ? [{ ...log, args: event.args }]
+        : [];
+    } catch {
+      return [];
+    }
+  });
   if (
     escrowLogs.length +
       approvals.length +

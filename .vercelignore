@@ -1,0 +1,28 @@
+# Never upload secrets, local chain state, keys or build output to Vercel.
+# (Git-based deployments only see committed files; this protects CLI uploads.)
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+*.env
+**/*.env
+sepolia.env
+.local-chain/
+ignition/deployments/
+artifacts/
+cache/
+coverage/
+reports/
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+.vercel/
+**/.vercel/
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/public/deployments/
+*.log
+# Hosted builds publish only the verified public-network manifest.
+packages/contracts/generated/deployments/31337*.json

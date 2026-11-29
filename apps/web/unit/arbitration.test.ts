@@ -554,11 +554,16 @@ test("session form input survives remounts while remaining scoped and memory-onl
 });
 test("protocol event history reads explicit 200-block pages for all three event contracts", async () => {
   const f = fixture();
-  const ranges: { fromBlock: bigint; toBlock: bigint }[] = [];
+  const ranges: { address?: string[]; fromBlock: bigint; toBlock: bigint }[] =
+    [];
   const client = {
     ...f.client,
     getBlock: async () => ({ number: 500n, timestamp: 1000n }),
-    getLogs: async (r: { fromBlock: bigint; toBlock: bigint }) => {
+    getLogs: async (r: {
+      address?: string[];
+      fromBlock: bigint;
+      toBlock: bigint;
+    }) => {
       ranges.push(r);
       return [];
     },
@@ -579,15 +584,37 @@ test("protocol event history reads explicit 200-block pages for all three event 
   assert.equal(page.fromBlock, 301n);
   assert.equal(page.toBlock, 500n);
   assert.equal(page.next, 300n);
-  assert.equal(ranges.length, 4);
+  // One multi-address query covers every event contract for the exact page.
+  assert.equal(ranges.length, 1);
   assert.ok(ranges.every((r) => r.fromBlock === 301n && r.toBlock === 500n));
+  assert.deepEqual(
+    new Set(ranges[0].address!.map((a) => a.toLowerCase())),
+    new Set(
+      [
+        f.contracts.TrustEscrow.address,
+        f.contracts.DisputeArbitration.address,
+        f.contracts.JurorRegistry.address,
+        f.contracts.MockUSD.address,
+      ].map((a) => a.toLowerCase()),
+    ),
+  );
 });
 test("dense protocol history fails explicitly rather than returning a truncated page", async () => {
   const f = fixture();
   const client = {
     ...f.client,
     getBlock: async () => ({ number: 500n, timestamp: 1000n }),
-    getLogs: async () => Array(2001).fill({}),
+    // 2001 distinct, well-formed logs inside the requested page.
+    getLogs: async () =>
+      Array.from({ length: 2001 }, (_, i) => ({
+        address: f.contracts.TrustEscrow.address,
+        blockNumber: 400n,
+        logIndex: i,
+        blockHash: `0x${"4".repeat(64)}`,
+        transactionHash: `0x${"5".repeat(64)}`,
+        data: "0x",
+        topics: [],
+      })),
     getContractEvents: async () => [],
   } as unknown as ReadClient;
   await assert.rejects(
