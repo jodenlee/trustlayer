@@ -50,7 +50,15 @@ export class BackendService {
     readonly chainId: number = LOCAL_CHAIN_ID,
   ) {}
 
-  async rate(key: string, limit: number) {
+  /**
+   * Durable fixed-window limit shared by every serverless instance (one
+   * PostgreSQL upsert; bucket keys are stored hashed).
+   */
+  async rate(
+    key: string,
+    limit: number,
+    message = "Too many authentication requests. Retry in five minutes.",
+  ) {
     const now = this.now();
     const since = new Date(now.getTime() - 5 * 60_000);
     const result = await this.db.query<{ hits: number }>(
@@ -60,11 +68,7 @@ export class BackendService {
       [digest(key), now, since],
     );
     if (result.rows[0].hits > limit)
-      throw new ApiError(
-        429,
-        "rate_limited",
-        "Too many authentication requests. Retry in five minutes.",
-      );
+      throw new ApiError(429, "rate_limited", message);
   }
   async nonce(address: string, previousChallenge?: string) {
     await this.rate("nonce:global", 300);

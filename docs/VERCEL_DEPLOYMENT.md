@@ -9,7 +9,7 @@ This guide prepares the `trustlayer-sepolia` Vercel project. It covers:
 
 Nothing in this stage deploys anything. Building the app never deploys contracts or sends transactions; the build only copies an existing, verified manifest.
 
-> **Status:** hosting-ready, **not deployable yet**. The Sepolia contracts are not deployed, so `11155111.json` does not exist and a Vercel build fails by design (§5). See §12 for the blockers.
+> **Status (2026-11-30):** release-ready. The Sepolia contracts are deployed and verified, and the verified `11155111.json` manifest is ready to commit. For the release procedure, environment validation and acceptance test, see `docs/PRODUCTION_RELEASE.md`.
 
 ## 1. Project settings
 
@@ -204,16 +204,15 @@ Deploy (**only with explicit approval**): push the production branch for a Git d
 
 ## 13. Limitations and blockers
 
-**Blockers before the first production deploy:**
+**Remaining steps before the first production deploy** (see `docs/PRODUCTION_RELEASE.md`):
 
-1. **No Sepolia deployment exists yet**, so `11155111.json` is absent and the build fails by design. Deploying requires explicit approval.
-2. The Vercel-readiness and RPC-compatibility changes are **uncommitted**. A Git-based deployment needs them committed and pushed, with approval.
-3. `AUTH_ORIGIN` and the production RPC variables must be set to the final production domain before the first build.
+1. Commit the verified `11155111.json` and the release changes, then push and merge them into the production branch (with approval).
+2. Enter the Production environment variables in Vercel. They were validated locally against `https://trustlayer-sepolia.vercel.app`.
 
 **Known limitations:**
 
-- No application-level rate limiting. The unauthenticated SIWE nonce endpoint writes a row per request. Configure Vercel Firewall / WAF rate-limit rules for `/api/auth/*` and `/api/files*`.
-- No Content-Security-Policy yet. Wallet connectors and inline styles need a tested policy, so it is left for a separate change.
+- **Rate limiting.** Application rate limits are durable and shared across instances: PostgreSQL `auth_rate_limits` covers global, per-wallet, per-challenge and, on Vercel, per-client-IP sign-in limits, plus per-wallet API, download and upload limits (`docs/PRODUCTION_RELEASE.md` §9). They are fixed-window and run inside the app, so Vercel Firewall rate-limit rules for `/api/auth/*` and `/api/files*` are still recommended against floods.
+- **CSP.** Only a structural Content-Security-Policy is set (`frame-ancestors`, `base-uri`, `object-src`, `form-action`). A script/style policy needs testing with wallet connectors and is left for a separate change.
 - The file size limit is 4 MiB on Vercel. There is no malware scanning and no end-to-end encryption (unchanged from Phase 4B).
 - The per-instance verification cache means a public deployment problem can take up to 5 minutes to surface on a warm instance. Per-request participant reads remain live.
 - Public RPCs do not expose other accounts' mempools, so stuck-nonce diagnosis is local-only. Sepolia relies on the pending-nonce check.

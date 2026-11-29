@@ -15,3 +15,4 @@ ignition/deployments/
 .local-chain/
 sepolia.env
 .vercel/
+recipients.json

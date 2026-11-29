@@ -28,7 +28,7 @@ Both stop the app, wait for pending transactions, save and verify a backup, and 
 
 **MetaMask transaction stuck "Pending"?** Don't resubmit. Run `npm.cmd run dev:status`; if it reports queued transactions, follow [docs/TRANSACTION_RELIABILITY.md](docs/TRANSACTION_RELIABILITY.md#4-safe-recovery-procedure-metamask-stale-nonce) (usually MetaMask remembers nonces from an earlier local chain).
 
-**Sepolia (public testnet)** is prepared but not deployed; see [docs/SEPOLIA_READINESS.md](docs/SEPOLIA_READINESS.md). Local development needs no network configuration. Vercel hosting of the Sepolia app is prepared but not deployed; see [docs/VERCEL_DEPLOYMENT.md](docs/VERCEL_DEPLOYMENT.md).
+**Sepolia (public testnet):** see [docs/SEPOLIA_READINESS.md](docs/SEPOLIA_READINESS.md). Local development needs no network configuration. The Sepolia contracts (`trustlayer-sepolia-1`) are deployed and verified. Vercel hosting is prepared but not yet deployed; see [docs/PRODUCTION_RELEASE.md](docs/PRODUCTION_RELEASE.md) and [docs/VERCEL_DEPLOYMENT.md](docs/VERCEL_DEPLOYMENT.md).
 
 **First-time setup on a new machine/clone** (creates a new, empty chain):
 

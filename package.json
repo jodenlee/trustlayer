@@ -31,6 +31,7 @@
     "sepolia:preflight": "hardhat run scripts/sepolia-preflight.ts --network sepolia",
     "sepolia:export": "hardhat run scripts/export-public.ts --network sepolia",
     "sepolia:rpc-logs": "node --import tsx scripts/check-rpc-logs.ts",
+    "sepolia:verify": "node --import tsx scripts/verify-public-deployment.ts",
     "sepolia:distribute": "hardhat run scripts/distribute-musd.ts --network sepolia",
     "provision:wallets": "hardhat run scripts/provision-local-wallets.ts --network localhost"
   },

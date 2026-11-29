@@ -33,6 +33,13 @@ const config: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=(), payment=()",
           },
+          // Structural CSP only: blocks framing, <base> hijacking, plugins and
+          // off-site form posts without restricting wallet scripts/styles.
+          {
+            key: "Content-Security-Policy",
+            value:
+              "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+          },
           // Ignored by browsers on plain-HTTP local development.
           {
             key: "Strict-Transport-Security",
