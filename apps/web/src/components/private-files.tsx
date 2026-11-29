@@ -93,7 +93,7 @@ export function PrivateFiles({
         selected.size > (files.data?.maxBytes ?? 10 * 1024 * 1024)
       )
         throw new Error(
-          "Select a nonempty file within the configured upload limit.",
+          `Select a non-empty file of at most ${Math.floor((files.data?.maxBytes ?? 10 * 1024 * 1024) / 1024 / 1024)} MiB.`,
         );
       const bytes = await selected.arrayBuffer(),
         hash = await browserFileHash(bytes);
@@ -144,7 +144,9 @@ export function PrivateFiles({
             } catch {
               reject(
                 new Error(
-                  "Upload response was unreadable. Retry the same file.",
+                  xhr.status === 413
+                    ? "The file is larger than the hosting upload limit. Choose a smaller file."
+                    : "Upload response was unreadable. Retry the same file.",
                 ),
               );
             }

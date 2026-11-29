@@ -1,4 +1,5 @@
 import { activeNetwork, isLocalNetwork, networkLabel } from "./network";
+import { waitWithRecovery } from "./receipt-wait";
 import { getConnection, getWalletClient } from "wagmi/actions";
 import type { QueryClient } from "@tanstack/react-query";
 import {
@@ -130,17 +131,27 @@ export function makeProtocolController(
     },
     wait: async (hash, onReplaced) => {
       let settled = false;
-      const receipt = localClient.waitForTransactionReceipt({
-        hash,
-        confirmations: activeNetwork.confirmations,
-        timeout: activeNetwork.receiptTimeoutMs,
-        pollingInterval: isLocalNetwork ? 1000 : 4000,
-        onReplaced: (replacement) =>
-          onReplaced({
-            reason: replacement.reason,
-            hash: replacement.transactionReceipt.transactionHash,
-          }),
-      });
+      const watch = (timeout: number) =>
+        localClient.waitForTransactionReceipt({
+          hash,
+          confirmations: activeNetwork.confirmations,
+          timeout,
+          pollingInterval: isLocalNetwork ? 1000 : 4000,
+          onReplaced: (replacement) =>
+            onReplaced({
+              reason: replacement.reason,
+              hash: replacement.transactionReceipt.transactionHash,
+            }),
+        });
+      // Public RPCs fail transiently during multi-minute waits: keep watching
+      // the same hash within the original deadline. Local nodes stay strict.
+      const receipt = isLocalNetwork
+        ? watch(activeNetwork.receiptTimeoutMs)
+        : waitWithRecovery(watch, {
+            totalMs: activeNetwork.receiptTimeoutMs,
+            maxRecoveries: 6,
+            backoffMs: (n) => Math.min(30_000, 2000 * 2 ** (n - 1)),
+          });
       // A transaction queued behind a nonce gap never produces a receipt.
       // Detect it from the node instead of waiting out the timeout.
       // Public RPCs do not expose other accounts' queues; only diagnose locally.

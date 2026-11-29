@@ -59,6 +59,10 @@ export function ReviewedActionProvider({ children }: { children: ReactNode }) {
   }>();
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  // A verified successful receipt is final for this request: say so at once,
+  // while dependent reads refresh in the background (the next action stays
+  // blocked until they finish, via tx.isBusy()).
+  const confirmedNow = done || tx.state.phase === "confirmed";
   const flight = useRef(false);
   const feedback = useRef<HTMLDivElement>(null);
   const same =
@@ -71,7 +75,7 @@ export function ReviewedActionProvider({ children }: { children: ReactNode }) {
       feedback.current?.scrollIntoView({ block: "nearest" });
   }, [review, tx.state.phase, error]);
   async function confirm() {
-    if (flight.current || tx.isBusy() || done) return;
+    if (flight.current || tx.isBusy() || confirmedNow) return;
     if (!same || !review) {
       setError(
         "The wallet or deployment changed. Close this dialog and review again.",
@@ -158,10 +162,10 @@ export function ReviewedActionProvider({ children }: { children: ReactNode }) {
           </p>
           <Button
             className="btn-block"
-            disabled={!same || tx.isBusy() || done}
+            disabled={!same || tx.isBusy() || confirmedNow}
             onClick={() => void confirm()}
           >
-            {done
+            {confirmedNow
               ? "Confirmed"
               : tx.isBusy()
                 ? "Request pending…"

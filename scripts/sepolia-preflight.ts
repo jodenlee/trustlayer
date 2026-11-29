@@ -14,7 +14,7 @@ import { parseEnv } from "node:util";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { network } from "hardhat";
-import { formatEther, keccak256, toHex } from "viem";
+import { createPublicClient, formatEther, http, keccak256, toHex } from "viem";
 import phase2D from "../ignition/modules/Phase2D.js";
 import {
   CONTRACT_NAMES,
@@ -31,6 +31,11 @@ import {
   summarize,
   type Finding,
 } from "./lib/preflight.js";
+import {
+  SEPOLIA_SAMPLE_ADDRESSES,
+  checkLogPagination,
+  type LogClient,
+} from "./lib/log-check.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const findings: Finding[] = [];
@@ -79,21 +84,36 @@ add(
     ? `maxFeePerGas ${fees.maxFeePerGas} wei.`
     : "eth_feeHistory/maxPriorityFee unavailable.",
 );
-const logsOk = await client
-  .getLogs({
-    fromBlock: latest.number! > 10n ? latest.number! - 10n : 0n,
-    toBlock: latest.number!,
-  })
-  .then(
-    () => true,
-    () => false,
-  );
-add(
-  logsOk ? "PASS" : "FAIL",
-  "Bounded eth_getLogs",
-  logsOk
-    ? "A 10-block log query succeeded (history uses bounded pages)."
-    : "Failed; activity history will not load.",
+// Event history must be retrievable through pagination (providers cap
+// eth_getLogs spans; e.g. Alchemy's free tier allows 10 blocks).
+const existingSepolia = resolve(
+  root,
+  "packages/contracts/generated/deployments/11155111.json",
+);
+let exportSpan: bigint | undefined;
+let logAddresses = SEPOLIA_SAMPLE_ADDRESSES;
+if (existsSync(existingSepolia)) {
+  try {
+    const m = parseDeployment(
+      JSON.parse(readFileSync(existingSepolia, "utf8")),
+    );
+    if (m.deploymentBlock !== undefined)
+      exportSpan =
+        BigInt(m.verifiedBlock.number) - BigInt(m.deploymentBlock) + 1n;
+    logAddresses = Object.values(m.contracts).map((c) => c.address);
+  } catch {
+    /* reported by the manifest check below */
+  }
+}
+findings.push(
+  ...(await checkLogPagination(
+    client as unknown as LogClient,
+    "deployer RPC",
+    latest.number!,
+    exportSpan,
+    {},
+    logAddresses,
+  )),
 );
 const txpool = await client.request({ method: "txpool_content" } as never).then(
   () => true,
@@ -242,6 +262,40 @@ if (envFile && existsSync(envFile)) {
     string | undefined
   >;
   findings.push(...checkWebEnv(env));
+  // The browser and server RPCs serve the app's activity history and
+  // authorization reads; prove pagination works on each (hostname only).
+  for (const [label, url] of [
+    ["browser RPC", env.NEXT_PUBLIC_TRUSTLAYER_RPC_URL],
+    ["server RPC", env.TRUSTLAYER_SERVER_RPC_URL],
+  ] as const) {
+    if (!url || !/^https:\/\//.test(url)) continue;
+    const rpc = createPublicClient({
+      transport: http(url, { retryCount: 0, timeout: 15_000 }),
+    });
+    try {
+      if ((await rpc.getChainId()) !== SEPOLIA_CHAIN_ID) {
+        add(
+          "FAIL",
+          label,
+          `${new URL(url).hostname} is not a Sepolia endpoint.`,
+        );
+        continue;
+      }
+      const head = await rpc.getBlockNumber({ cacheTime: 0 });
+      findings.push(
+        ...(await checkLogPagination(
+          rpc as unknown as LogClient,
+          `${label} (${new URL(url).hostname})`,
+          head,
+          exportSpan,
+          { minIntervalMs: 120 },
+          logAddresses,
+        )),
+      );
+    } catch {
+      add("FAIL", label, `${new URL(url).hostname} could not be reached.`);
+    }
+  }
   if (env.DATABASE_URL) {
     try {
       execFileSync(

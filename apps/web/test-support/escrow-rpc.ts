@@ -506,14 +506,19 @@ export function escrowRpc(
       return deferReceipts ? null : (receipts.get(params[0] as Hex) ?? null);
     if (method === "eth_getLogs") {
       const filter = params[0] as {
-        address: string;
+        address: string | string[];
         fromBlock: string;
         toBlock: string;
         topics?: (string | string[] | null)[];
       };
       return logs.filter(
         (log) =>
-          String(log.address).toLowerCase() === filter.address.toLowerCase() &&
+          (Array.isArray(filter.address)
+            ? filter.address
+            : [filter.address]
+          ).some(
+            (a) => a.toLowerCase() === String(log.address).toLowerCase(),
+          ) &&
           BigInt(log.blockNumber as string) >= BigInt(filter.fromBlock) &&
           BigInt(log.blockNumber as string) <= BigInt(filter.toBlock) &&
           (!filter.topics ||

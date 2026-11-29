@@ -30,6 +30,11 @@ export function authOrigin(
     );
   }
 }
+function poolMax(env: Record<string, string | undefined>) {
+  const value = Number(env.DATABASE_POOL_MAX ?? (env.VERCEL ? 3 : 5));
+  if (!Number.isInteger(value) || value < 1 || value > 20) throw new Error();
+  return value;
+}
 export function databaseConfig(
   env: Record<string, string | undefined> = process.env,
 ): PoolConfig {
@@ -50,9 +55,11 @@ export function databaseConfig(
               ? { ca: env.DATABASE_CA_CERT.replace(/\\n/g, "\n") }
               : {}),
           },
-      max: 5,
+      // Serverless: few connections per instance, released quickly, so many
+      // concurrent instances stay within the Supabase pooler's limits.
+      max: poolMax(env),
       connectionTimeoutMillis: 5000,
-      idleTimeoutMillis: 30_000,
+      idleTimeoutMillis: env.VERCEL ? 10_000 : 30_000,
       statement_timeout: 10_000,
     };
   } catch {
