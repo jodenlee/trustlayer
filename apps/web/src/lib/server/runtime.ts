@@ -6,8 +6,10 @@ import { createPublicClient, http } from "viem";
 import {
   validateManifest,
   verifyManifest,
-  LOCAL_RPC_URL,
+  DEPLOYMENT_URL,
 } from "../blockchain/deployment";
+import { activeNetwork } from "../blockchain/network";
+import { serverRpcUrl } from "./network";
 import { postgresDatabase } from "./db";
 import { authOrigin, databaseConfig } from "./config";
 import { chainAuthority } from "./chain";
@@ -30,18 +32,27 @@ function backend() {
       const manifest = validateManifest(
         JSON.parse(
           await readFile(
-            path.join(process.cwd(), "public/deployments/31337.json"),
+            path.join(process.cwd(), "public", DEPLOYMENT_URL),
             "utf8",
           ),
         ),
       );
       const client = createPublicClient({
-        transport: http(LOCAL_RPC_URL, { timeout: 5000, retryCount: 0 }),
+        transport: http(serverRpcUrl(), {
+          timeout: activeNetwork.kind === "local" ? 5000 : 15_000,
+          retryCount: activeNetwork.kind === "local" ? 0 : 2,
+        }),
       });
       await verifyManifest(client, manifest);
       return { manifest, client };
     });
-    service = new BackendService(db, origin, chain);
+    service = new BackendService(
+      db,
+      origin,
+      chain,
+      undefined,
+      activeNetwork.chainId,
+    );
   }
   return service;
 }

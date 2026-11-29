@@ -28,6 +28,8 @@ Both stop the app, wait for pending transactions, save and verify a backup, and 
 
 **MetaMask transaction stuck "Pending"?** Don't resubmit. Run `npm.cmd run dev:status`; if it reports queued transactions, follow [docs/TRANSACTION_RELIABILITY.md](docs/TRANSACTION_RELIABILITY.md#4-safe-recovery-procedure-metamask-stale-nonce) (usually MetaMask remembers nonces from an earlier local chain).
 
+**Sepolia (public testnet)** is prepared but not deployed; see [docs/SEPOLIA_READINESS.md](docs/SEPOLIA_READINESS.md). Local development needs no network configuration.
+
 **First-time setup on a new machine/clone** (creates a new, empty chain):
 
 ```powershell

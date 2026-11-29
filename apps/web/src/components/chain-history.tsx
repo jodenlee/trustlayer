@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useConnection } from "wagmi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVerifiedDeployment } from "@/lib/blockchain/hooks/use-protocol";
+import { isLocalNetwork } from "@/lib/blockchain/network";
 import {
   accountPool,
   classifyUnmined,
@@ -396,9 +397,15 @@ export function PoolTransactions() {
     return null;
   const stuck = data.transactions.filter((t) => t.status === "queued");
   return (
-    <Card label="Waiting in the local node">
+    <Card
+      label={
+        isLocalNetwork ? "Waiting in the local node" : "Waiting to be mined"
+      }
+    >
       <CardHeading
-        title="Waiting in the local node"
+        title={
+          isLocalNetwork ? "Waiting in the local node" : "Waiting to be mined"
+        }
         description={`Transactions from this wallet that the node has received but not mined. The chain expects nonce ${data.latestNonce} next.`}
       />
       <DataTable

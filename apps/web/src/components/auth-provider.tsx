@@ -1,4 +1,5 @@
 "use client";
+import { activeNetwork, networkLabel } from "@/lib/blockchain/network";
 import {
   createContext,
   useContext,
@@ -180,9 +181,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       );
     };
     try {
-      if (!start.isConnected || !start.address || start.chainId !== 31337)
+      if (
+        !start.isConnected ||
+        !start.address ||
+        start.chainId !== activeNetwork.chainId
+      )
         throw new Error(
-          "Connect your wallet on Hardhat Local before signing in.",
+          `Connect your wallet on ${networkLabel} before signing in.`,
         );
       const challenge = await backendRequest<{ message: string }>(
         "/api/auth/nonce",

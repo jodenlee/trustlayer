@@ -2,6 +2,7 @@
 import { CheckCircle2, XCircle } from "lucide-react";
 import type { TransactionLifecycle } from "@/lib/blockchain/transactions";
 import { Disclosure, Hash, Spinner } from "./ui";
+import { explorerTxUrl } from "@/lib/blockchain/network";
 
 const titles: Record<string, string> = {
   validating: "Checking wallet and network…",
@@ -72,6 +73,16 @@ export function TransactionFeedback({
         <Disclosure plain summary="Transaction details">
           <p className="small text-muted">
             Transaction hash <Hash value={state.hash} full />
+            {explorerTxUrl(state.hash) && (
+              <a
+                className="text-link block mt-1"
+                href={explorerTxUrl(state.hash)}
+                target="_blank"
+                rel="noreferrer noopener"
+              >
+                View on block explorer
+              </a>
+            )}
           </p>
         </Disclosure>
       )}

@@ -13,3 +13,4 @@ dist/
 .DS_Store
 ignition/deployments/
 .local-chain/
+sepolia.env

@@ -1,3 +1,4 @@
+import { activeNetwork, isLocalNetwork, networkLabel } from "./network";
 import { getConnection, getWalletClient } from "wagmi/actions";
 import type { QueryClient } from "@tanstack/react-query";
 import {
@@ -62,7 +63,7 @@ export function makeProtocolController(
     if (chainId !== localChain.id)
       throw new IntegrationError(
         "network",
-        "Switch to Hardhat Local (31337) before signing.",
+        `Switch to ${networkLabel} before signing.`,
       );
     const manifest = await loadManifest();
     assertReviewScope(details.expectedScope, manifest);
@@ -131,9 +132,9 @@ export function makeProtocolController(
       let settled = false;
       const receipt = localClient.waitForTransactionReceipt({
         hash,
-        confirmations: 1,
-        timeout: 60_000,
-        pollingInterval: 1000,
+        confirmations: activeNetwork.confirmations,
+        timeout: activeNetwork.receiptTimeoutMs,
+        pollingInterval: isLocalNetwork ? 1000 : 4000,
         onReplaced: (replacement) =>
           onReplaced({
             reason: replacement.reason,
@@ -142,7 +143,9 @@ export function makeProtocolController(
       });
       // A transaction queued behind a nonce gap never produces a receipt.
       // Detect it from the node instead of waiting out the timeout.
+      // Public RPCs do not expose other accounts' queues; only diagnose locally.
       const gap = (async (): Promise<never> => {
+        if (!isLocalNetwork) return new Promise<never>(() => {});
         for (;;) {
           await new Promise((r) => setTimeout(r, 2000));
           if (settled) return new Promise<never>(() => {});

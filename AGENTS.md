@@ -80,6 +80,8 @@
 
 - Transaction reliability (`docs/TRANSACTION_RELIABILITY.md`): writes are refused while the node's pool holds a pending/queued transaction for the wallet (`lib/blockchain/pool.ts`); nonce-gapped submissions are reported as stuck, never as failed or confirmed. Never clear the mempool automatically; `npm run dev:drop-queued -- --hash …` is an explicit operator step (Anvil 1.7.1 ignores `anvil_dropTransaction` for queued entries). Recover delayed creations from the original receipt; never resend a confirmed action. Verify with `npm run verify:nonce` (disposable Anvil, port 18547).
 
+- Sepolia readiness (`docs/SEPOLIA_READINESS.md`): networks are registered in `packages/contracts/src/names.ts` (31337 local, 11155111 public); one app instance serves one network chosen by `NEXT_PUBLIC_TRUSTLAYER_CHAIN_ID`/`NEXT_PUBLIC_TRUSTLAYER_RPC_URL` (public, credential-free) with optional server-only `TRUSTLAYER_SERVER_RPC_URL`. Manifests are per chain (`deployments/<chainId>.json`); never write a public manifest over `31337.json`. Public manifests carry no RPC URL or local markers, anchor at a finalized block and record `deploymentBlock` (`parseDeployment`); `parseLocalDeployment` stays 31337-only for local tooling. SIWE sessions are bound to the served chain. Secrets live in the Hardhat keystore (`SEPOLIA_RPC_URL`, `SEPOLIA_DEPLOYER_PRIVATE_KEY`, `ETHERSCAN_API_KEY`). `sepolia:rehearse`/`sepolia:preflight`/`sepolia:export` are read-only; `sepolia:distribute` is a dry run unless `TRUSTLAYER_DISTRIBUTION_EXECUTE=true`. No Sepolia deployment or public hosting is authorized without explicit approval.
+
 ## Completion criteria
 
 For every task, summarize:

@@ -1,4 +1,5 @@
 "use client";
+import { activeNetwork, isLocalNetwork } from "@/lib/blockchain/network";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -141,7 +142,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <Navigation onNavigate={onNavigate} />
       <div className="sidebar-bottom">
         <AccountCard onNavigate={onNavigate} />
-        <p className="dev-badge">Local network · MockUSD has no real value</p>
+        <p className="dev-badge">
+          {isLocalNetwork ? "Local network" : `${activeNetwork.name} testnet`} ·
+          MockUSD has no real value
+        </p>
       </div>
     </>
   );
@@ -228,7 +232,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <DeploymentNotice />
           {children}
           <footer className="app-footer">
-            TrustLayer · Development network. MockUSD has no monetary value.
+            TrustLayer ·{" "}
+            {isLocalNetwork
+              ? "Development network"
+              : `${activeNetwork.name} test network`}
+            . MockUSD has no monetary value.
           </footer>
         </main>
       </div>

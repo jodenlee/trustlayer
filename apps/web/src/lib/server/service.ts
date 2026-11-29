@@ -4,6 +4,7 @@ import { createSiweMessage, parseSiweMessage } from "viem/siwe";
 import type { Database } from "./db";
 import type { ChainAuthority } from "./chain";
 import { ApiError } from "./errors";
+import { LOCAL_CHAIN_ID } from "@trustlayer/contracts/metadata";
 import type { MetadataScope, ProjectMetadataInput } from "./validation";
 
 export const NONCE_SECONDS = 300;
@@ -13,7 +14,7 @@ export const digest = (v: string) =>
 const token = () => randomBytes(32).toString("hex");
 export interface AuthSession {
   address: string;
-  chainId: 31337;
+  chainId: number;
   expiresAt: string;
 }
 export interface Profile {
@@ -45,6 +46,8 @@ export class BackendService {
     readonly origin: string,
     readonly chain: ChainAuthority,
     readonly now: () => Date = () => new Date(),
+    /** The single chain this backend serves; sessions are bound to it. */
+    readonly chainId: number = LOCAL_CHAIN_ID,
   ) {}
 
   async rate(key: string, limit: number) {
@@ -72,7 +75,7 @@ export class BackendService {
     const expiresAt = new Date(now.getTime() + NONCE_SECONDS * 1000);
     const message = createSiweMessage({
       address: getAddress(address),
-      chainId: 31337,
+      chainId: this.chainId,
       domain: new URL(this.origin).host,
       uri: this.origin,
       version: "1",
@@ -134,7 +137,7 @@ export class BackendService {
       fields.version !== "1" ||
       fields.domain !== new URL(this.origin).host ||
       fields.uri !== this.origin ||
-      fields.chainId !== 31337 ||
+      fields.chainId !== this.chainId ||
       fields.address?.toLowerCase() !== row.wallet_address ||
       !fields.nonce ||
       !fields.issuedAt ||
@@ -188,15 +191,21 @@ export class BackendService {
           [digest(previousSession)],
         );
       await sql.query(
-        "INSERT INTO trustlayer.auth_sessions (token_hash,wallet_address,chain_id,created_at,expires_at) VALUES ($1,$2,31337,$3,$4)",
-        [digest(sessionToken), row.wallet_address, now, expiresAt],
+        "INSERT INTO trustlayer.auth_sessions (token_hash,wallet_address,chain_id,created_at,expires_at) VALUES ($1,$2,$5,$3,$4)",
+        [
+          digest(sessionToken),
+          row.wallet_address,
+          now,
+          expiresAt,
+          this.chainId,
+        ],
       );
     });
     return {
       token: sessionToken,
       session: {
         address: row.wallet_address,
-        chainId: 31337 as const,
+        chainId: this.chainId,
         expiresAt: expiresAt.toISOString(),
       },
     };
@@ -212,10 +221,11 @@ export class BackendService {
       [digest(sessionToken), this.now()],
     );
     const row = result.rows[0];
-    return row && Number(row.chain_id) === 31337
+    // A session created for another network is never valid here.
+    return row && Number(row.chain_id) === this.chainId
       ? {
           address: row.wallet_address,
-          chainId: 31337,
+          chainId: this.chainId,
           expiresAt: new Date(row.expires_at).toISOString(),
         }
       : null;

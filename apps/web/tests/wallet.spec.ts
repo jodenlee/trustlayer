@@ -255,5 +255,11 @@ test("signed-in wallet shows real project reads and empty history", async ({
     .filter({ visible: true })
     .getByRole("link", { name: "Settings", exact: true })
     .click();
-  await expect(page.getByRole("main").getByTitle(accountA)).toBeVisible();
+  // The treasury owner in protocol details can be the same fixture address;
+  // assert the signed-in account where it is shown as the account.
+  await expect(
+    page
+      .getByRole("region", { name: "Wallet and session" })
+      .getByTitle(accountA),
+  ).toBeVisible();
 });

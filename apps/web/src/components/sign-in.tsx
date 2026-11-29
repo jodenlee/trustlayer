@@ -1,4 +1,9 @@
 "use client";
+import {
+  activeNetwork,
+  isLocalNetwork,
+  networkLabel,
+} from "@/lib/blockchain/network";
 import { useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useConnect, useConnection } from "wagmi";
@@ -116,7 +121,7 @@ export function SignIn() {
         <Notice tone="warning" title="Switch network">
           <p>
             Your wallet is on {walletNetwork(connection.chainId)}. TrustLayer
-            currently runs on its local network (chain {localChain.id}).
+            runs on {networkLabel}.
           </p>
         </Notice>
         <SwitchNetworkButton block />
@@ -207,8 +212,10 @@ export function SignIn() {
           </li>
         </ul>
         <p className="signin-legal">
-          Development network · MockUSD has no monetary value · Unaudited
-          contracts
+          {isLocalNetwork
+            ? "Development network"
+            : `${activeNetwork.name} test network`}{" "}
+          · MockUSD has no monetary value · Unaudited contracts
         </p>
       </aside>
       <main id="main" className="signin-main">
@@ -264,8 +271,9 @@ export function SignIn() {
             </p>
           )}
           <p className="signin-foot">
-            Local development network (chain {localChain.id}). Sessions expire
-            automatically; you can sign out at any time.
+            {isLocalNetwork ? "Local development network" : activeNetwork.name}{" "}
+            (chain {localChain.id}). Sessions expire automatically; you can sign
+            out at any time.
           </p>
         </div>
       </main>

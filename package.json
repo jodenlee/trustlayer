@@ -27,6 +27,10 @@
     "dev:drop-queued": "node --import tsx scripts/dev.ts drop-queued",
     "verify:nonce": "node --import tsx apps/web/scripts/verify-nonce-recovery.ts",
     "verify:persistence": "node --import tsx apps/web/scripts/verify-chain-persistence.ts",
+    "sepolia:rehearse": "hardhat run scripts/sepolia-preflight.ts --network sepoliaRehearsal",
+    "sepolia:preflight": "hardhat run scripts/sepolia-preflight.ts --network sepolia",
+    "sepolia:export": "hardhat run scripts/export-public.ts --network sepolia",
+    "sepolia:distribute": "hardhat run scripts/distribute-musd.ts --network sepolia",
     "provision:wallets": "hardhat run scripts/provision-local-wallets.ts --network localhost"
   },
   "devDependencies": {

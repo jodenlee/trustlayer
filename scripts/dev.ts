@@ -187,6 +187,23 @@ function preflight() {
     warn(
       "apps/web/.env.local is missing: the app will load, but wallet sign-in needs a configured database (docs/PHASE4A.md).",
     );
+  // The daily workflow is local-only; a Sepolia-configured env must not mix with it.
+  try {
+    const chainLine = readFileSync(join(webDir, ".env.local"), "utf8")
+      .split(/\r?\n/)
+      .find((l) => /^\s*NEXT_PUBLIC_TRUSTLAYER_CHAIN_ID\s*=/.test(l));
+    const chain = chainLine
+      ?.split("=")[1]
+      ?.trim()
+      .replace(/^["']|["']$/g, "");
+    if (chain && chain !== "31337")
+      fail(
+        `apps/web/.env.local sets NEXT_PUBLIC_TRUSTLAYER_CHAIN_ID=${chain}.`,
+        "npm run dev serves the local chain (31337) only. Remove that line for local development; Sepolia builds use their own environment (docs/SEPOLIA_READINESS.md).",
+      );
+  } catch (error) {
+    if (error instanceof Stop) throw error;
+  }
   ok(`Node.js ${process.versions.node}, dependencies and Anvil present`);
 }
 
@@ -402,7 +419,12 @@ async function startWeb(previous: DevState | undefined) {
       );
   }
   step("Publishing the verified deployment to the app");
-  await run(process.execPath, ["scripts/sync-deployment.mjs"], webDir, true);
+  await run(
+    process.execPath,
+    ["--env-file-if-exists=.env.local", "scripts/sync-deployment.mjs"],
+    webDir,
+    true,
+  );
   ok(
     "apps/web/public/deployments/31337.json updated from the verified manifest",
   );
@@ -922,7 +944,12 @@ async function init(argv: string[]) {
     );
     step("Exporting and verifying the deployment");
     await run(npm, ["run", "export:contracts"], process.cwd(), false, env);
-    await run(process.execPath, ["scripts/sync-deployment.mjs"], webDir, true);
+    await run(
+      process.execPath,
+      ["--env-file-if-exists=.env.local", "scripts/sync-deployment.mjs"],
+      webDir,
+      true,
+    );
     ok("Deployment exported and published to the app");
     if (process.env.TRUSTLAYER_CLIENT) {
       step("Provisioning development wallets");

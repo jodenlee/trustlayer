@@ -1,4 +1,5 @@
 "use client";
+import { networkLabel } from "@/lib/blockchain/network";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -297,7 +298,7 @@ export function ProjectForm() {
       if (!deployment.supported)
         throw new IntegrationError(
           "network",
-          "Switch your wallet to Hardhat Local (31337).",
+          `Switch your wallet to ${networkLabel}.`,
         );
       if (!config)
         throw new IntegrationError(
@@ -599,7 +600,7 @@ export function ProjectForm() {
             <Notice tone="warning" role="status">
               <p>
                 {!deployment.supported
-                  ? "Switch your wallet to Hardhat Local (31337)."
+                  ? `Switch your wallet to ${networkLabel}.`
                   : deployment.error
                     ? describeError(deployment.error).message
                     : "Verifying the local deployment. Wait for verification before signing."}
