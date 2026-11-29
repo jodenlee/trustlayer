@@ -18,7 +18,7 @@ import { postgresDatabase } from "./db";
 import { authOrigin, databaseConfig } from "./config";
 import { chainAuthority } from "./chain";
 import { BackendService } from "./service";
-import { createApi } from "./api";
+import { createApi, platformClientIp } from "./api";
 import { FileService } from "./file-service";
 import { storageConfig, supabaseStorage } from "./storage";
 
@@ -73,6 +73,8 @@ export const handleApi = createApi({
   origin: () => authOrigin(),
   secure: process.env.NODE_ENV === "production",
   configured: () => !!process.env.DATABASE_URL,
+  // Only on Vercel are the client-IP headers platform-controlled.
+  clientIp: process.env.VERCEL ? platformClientIp : undefined,
   files: () =>
     (files ??= new FileService(backend(), supabaseStorage(storageConfig()))),
 });

@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "module": "TrustLayerPhase2D",
+  "chainId": 11155111,
+  "deploymentId": "trustlayer-sepolia-1",
+  "deploymentBlock": "12237943",
+  "ephemeral": false,
+  "verifiedAt": "2026-11-29T17:00:17.437Z",
+  "verifiedBlock": {
+    "number": "12237989",
+    "hash": "0x9ee6f21c23e68e53a3e11b1a18aa49898c0a56ae0363ba1185fcad783d918d2b"
+  },
+  "token": {
+    "symbol": "mUSD",
+    "decimals": 6
+  },
+  "contracts": {
+    "MockUSD": {
+      "address": "0xDC05e159060B8731c24c262c29187975A6b04257",
+      "abiHash": "0x5654eb3db73d2c3d5d4b5a125749c6b75bf923508fa02f8778b0c9048a92194b",
+      "runtimeCodeHash": "0xcd27fe88d2e134e5f0a83e70bcfef2ddf64f0fa297d4944b1b73e848551d5107"
+    },
+    "TrustEscrow": {
+      "address": "0xCB294CCC64c8ABBF1117F5A0db1f1E4A6bc53Ca3",
+      "abiHash": "0xfddfd580d15a12aff6de0e2ec1040a6c8cf57672f5a968d073405ce8d4874c72",
+      "runtimeCodeHash": "0x5f67690e8dea86b6f0a2fdac646ff23acbd16677bc6f2e5c46979ee3a362c582"
+    },
+    "JurorRegistry": {
+      "address": "0x8eBE029f4e99F2250D76173AA4f53c1B6e5866b6",
+      "abiHash": "0x37bca65ec5b8c0995986ea5803b9d4d32c4c539b2a18ec5d112b4f1f90f21f5e",
+      "runtimeCodeHash": "0x6bf3eb091a23572b5319e9d5021cdc86884f3559b87741ef9d4de83ddd3322ed"
+    },
+    "DisputeArbitration": {
+      "address": "0xA17577Ccf36C0510f38DB34e2eCD0aA8754dC240",
+      "abiHash": "0x503557bf16b8076bd386bc21df1451a34639580575c59fccf170c9f231c53f3f",
+      "runtimeCodeHash": "0xfaa1f5bb3ad330d1c2a9a89397bd1eb3f39d7588be32f71cc2b5513d120655e9"
+    },
+    "ProtocolTreasury": {
+      "address": "0x9dCa02aAbcF02241548297877302F855eF0B0B2f",
+      "abiHash": "0x8c43bc9fedad1df383035ff0e642e2d9fea0e829d796773ed87ac4d8f249d44f",
+      "runtimeCodeHash": "0x0f9fcec74101b00b70d56f6275718d8bfbc75f31c2abcda2a9100f29fd4f6c90"
+    }
+  },
+  "authorities": {
+    "treasuryOwner": "0x534fc2479f4FE084FdF966e0981BDc905C24F4b6",
+    "escrowConfigurator": "0x534fc2479f4FE084FdF966e0981BDc905C24F4b6",
+    "registryConfigurator": "0x534fc2479f4FE084FdF966e0981BDc905C24F4b6",
+    "treasuryConfigurator": "0x534fc2479f4FE084FdF966e0981BDc905C24F4b6"
+  },
+  "verification": {
+    "freshStateVerified": true,
+    "configurationEventCounts": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "repeatedConfigurationRejected": true,
+    "runtimeMatchesCompiledArtifacts": true
+  }
+}

@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { ZodError } from "zod";
 import type { BackendService } from "./service";
 import { NONCE_SECONDS, SESSION_SECONDS } from "./service";
@@ -79,12 +80,44 @@ async function body(request: Request) {
     throw new ApiError(400, "invalid_json", "Malformed JSON.");
   }
 }
+/** Requests per five-minute window (durable, cross-instance). */
+export const RATE_LIMITS = {
+  signInPerIp: 30,
+  apiPerWallet: 600,
+  downloadsPerWallet: 120,
+} as const;
+/** Vercel overwrites these headers with the connecting client's address. */
+export function platformClientIp(request: Request) {
+  const raw =
+    request.headers.get("x-real-ip") ??
+    request.headers.get("x-vercel-forwarded-for")?.split(",")[0];
+  const ip = raw?.trim().toLowerCase();
+  if (!ip || !isIP(ip)) return undefined;
+  // IPv6 clients typically control a whole /64: limit by that prefix.
+  if (isIP(ip) === 6 && !ip.includes("."))
+    return `${expandIpv6(ip).slice(0, 4).join(":")}::/64`;
+  return ip;
+}
+function expandIpv6(ip: string) {
+  const [head, tail = ""] = ip.split("::");
+  const h = head ? head.split(":") : [];
+  const t = tail ? tail.split(":") : [];
+  const groups = ip.includes("::")
+    ? [...h, ...Array(8 - h.length - t.length).fill("0"), ...t]
+    : h;
+  return groups.map((g) => g.padStart(4, "0"));
+}
 export function createApi(options: {
   service: () => BackendService;
   origin: () => string;
   secure: boolean;
   configured?: () => boolean;
   files?: () => FileService;
+  /**
+   * Client IP from a header the hosting platform overwrites (never a
+   * client-controlled forwarding header). Undefined disables per-IP limits.
+   */
+  clientIp?: (request: Request) => string | undefined;
 }) {
   return async (
     endpoint: Endpoint,
@@ -138,6 +171,18 @@ export function createApi(options: {
       const service = options.service();
       const sessionToken = cookieValue(request, names.session);
       const challenge = cookieValue(request, names.challenge);
+      // Per-source limits run BEFORE the global budgets, so one client cannot
+      // exhaust sign-in for everyone else.
+      const ip =
+        endpoint === "nonce" || endpoint === "verify"
+          ? options.clientIp?.(request)
+          : undefined;
+      if (ip)
+        await service.rate(
+          `ip:${endpoint}:${ip}`,
+          RATE_LIMITS.signInPerIp,
+          "Too many sign-in requests from this network. Retry in five minutes.",
+        );
       if (endpoint === "nonce") {
         await service.rate("request:nonce", 400);
         const input = nonceSchema.parse(await body(request));
@@ -198,6 +243,22 @@ export function createApi(options: {
           401,
           "unauthenticated",
           "Sign in with your connected wallet first.",
+        );
+      // Every authenticated call costs database and RPC reads: bound it per
+      // wallet, with a tighter budget for byte-serving downloads.
+      await service.rate(
+        `api:${session.address}`,
+        RATE_LIMITS.apiPerWallet,
+        "Too many requests from this wallet. Retry in five minutes.",
+      );
+      if (
+        (endpoint === "file" && method === "GET") ||
+        endpoint === "fileVerify"
+      )
+        await service.rate(
+          `download:${session.address}`,
+          RATE_LIMITS.downloadsPerWallet,
+          "Too many file downloads from this wallet. Retry in five minutes.",
         );
       if (["files", "file", "fileAssociate", "fileVerify"].includes(endpoint)) {
         if (!options.files)

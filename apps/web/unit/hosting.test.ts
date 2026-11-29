@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { databaseConfig } from "../src/lib/server/config";
 import { VERCEL_BODY_CAP, storageConfig } from "../src/lib/server/storage";
@@ -59,6 +68,10 @@ test("production responses carry security headers and bundle the manifest", asyn
   assert.equal(byKey.get("X-Content-Type-Options"), "nosniff");
   assert.equal(byKey.get("X-Frame-Options"), "DENY");
   assert.match(byKey.get("Strict-Transport-Security") ?? "", /max-age=\d+/);
+  assert.match(
+    byKey.get("Content-Security-Policy") ?? "",
+    /frame-ancestors 'none'.*object-src 'none'/,
+  );
   assert.equal(nextConfig.poweredByHeader, false);
   assert.deepEqual(nextConfig.outputFileTracingIncludes?.["/api/**/*"], [
     "./public/deployments/*.json",
@@ -66,18 +79,78 @@ test("production responses carry security headers and bundle the manifest", asyn
   assert.equal(nextConfig.typescript?.tsconfigPath, "tsconfig.build.json");
 });
 
-const sync = (env: Record<string, string>) =>
+// Run a copy of the sync script in a temporary tree so tests never depend on,
+// or write next to, the repository's real manifests.
+function syncTree(manifests: Record<string, unknown> = {}) {
+  const root = mkdtempSync(join(tmpdir(), "tl-sync-"));
+  mkdirSync(join(root, "apps/web/scripts"), { recursive: true });
+  const dir = join(root, "packages/contracts/generated/deployments");
+  mkdirSync(dir, { recursive: true });
+  copyFileSync(
+    fileURLToPath(new URL("../scripts/sync-deployment.mjs", import.meta.url)),
+    join(root, "apps/web/scripts/sync-deployment.mjs"),
+  );
+  for (const [name, data] of Object.entries(manifests))
+    writeFileSync(join(dir, name), JSON.stringify(data));
+  return root;
+}
+const sync = (env: Record<string, string>, root = syncTree()) =>
   spawnSync(process.execPath, ["scripts/sync-deployment.mjs"], {
-    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    cwd: join(root, "apps/web"),
     env: {
       PATH: process.env.PATH ?? "",
       ...env,
     } as unknown as NodeJS.ProcessEnv,
     encoding: "utf8",
   });
+const sepolia = JSON.parse(
+  readFileSync(
+    fileURLToPath(
+      new URL(
+        "../../../packages/contracts/generated/deployments/11155111.json",
+        import.meta.url,
+      ),
+    ),
+    "utf8",
+  ),
+);
+
+test("the committed Sepolia manifest is published unchanged for a Vercel build", () => {
+  const root = syncTree({ "11155111.json": sepolia });
+  const r = sync(
+    { VERCEL: "1", NEXT_PUBLIC_TRUSTLAYER_CHAIN_ID: "11155111" },
+    root,
+  );
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /chain 11155111 \(trustlayer-sepolia-1\)/);
+  assert.deepEqual(
+    JSON.parse(
+      readFileSync(
+        join(root, "apps/web/public/deployments/11155111.json"),
+        "utf8",
+      ),
+    ),
+    sepolia,
+  );
+});
+
+test("a tampered public manifest fails the build", () => {
+  for (const tampered of [
+    { ...sepolia, rpcUrl: "http://127.0.0.1:8545" },
+    { ...sepolia, chainId: 31337 },
+    { ...sepolia, ephemeral: true },
+    { ...sepolia, deploymentBlock: undefined },
+  ]) {
+    const r = sync(
+      { VERCEL: "1", NEXT_PUBLIC_TRUSTLAYER_CHAIN_ID: "11155111" },
+      syncTree({ "11155111.json": tampered }),
+    );
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /11155111\.json is invalid/);
+  }
+});
 
 test("a public-network build fails without a verified manifest instead of shipping a placeholder", () => {
-  // No 11155111.json exists until the Sepolia deployment is exported.
   const r = sync({ NEXT_PUBLIC_TRUSTLAYER_CHAIN_ID: "11155111" });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /11155111\.json is missing\./);

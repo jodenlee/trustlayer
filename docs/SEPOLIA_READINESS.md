@@ -224,7 +224,7 @@ The restricted runtime-role check (`db:runtime:check`) **passes** with the curre
 - Juror selection is deterministic rotation, not randomness. On a public chain participants can predict assignments; not Sybil-resistant.
 - MockUSD is freely transferable test value. Anyone with mUSD can create projects; spam or griefing is possible.
 - Browser RPC usage is public. Rate limits, CORS and origin restrictions are the provider's.
-- API rate limiting is database-backed per address or challenge. Edge rate limiting, monitoring, alerting and backups for the hosted database and Storage are not yet in place.
+- API rate limiting is database-backed and shared across instances. It covers global, per-wallet, per-challenge and, on Vercel, per-client-IP sign-in limits, plus per-wallet API, download and upload budgets (see `docs/PRODUCTION_RELEASE.md` §9). Edge (Firewall) rate limiting, monitoring, alerting and backups for the hosted database and Storage are not yet in place.
 - No malware scanning or end-to-end encryption of private files (unchanged).
 - The UI's 2-confirmation rule is a UX threshold. Exports anchor at a finalized block, but individual app actions may in rare cases be reorganized after showing "confirmed".
 - Actual MetaMask-on-Sepolia flows are not automated; manual testing is required after deployment.

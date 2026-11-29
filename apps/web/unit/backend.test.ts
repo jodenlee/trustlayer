@@ -6,7 +6,11 @@ import { testDatabase } from "../test-support/database";
 import { fixtureManifest } from "../test-support/protocol";
 import { chainAuthority } from "../src/lib/server/chain";
 import { BackendService, digest } from "../src/lib/server/service";
-import { createApi } from "../src/lib/server/api";
+import {
+  RATE_LIMITS,
+  createApi,
+  platformClientIp,
+} from "../src/lib/server/api";
 import { ApiError } from "../src/lib/server/errors";
 import { databaseConfig, authOrigin } from "../src/lib/server/config";
 import { nonceSchema, scopeSchema } from "../src/lib/server/validation";
@@ -787,6 +791,134 @@ describe("Phase 4A PostgreSQL, SIWE and API", { concurrency: false }, () => {
     assert.equal(
       sessionMatches(s, a.address, 31337, Date.parse(s.expiresAt)),
       false,
+    );
+  });
+  it("limits sign-in per client IP before the global budget, across instances", async () => {
+    const ipApi = createApi({
+      service: () => service,
+      origin: () => origin,
+      secure: false,
+      clientIp: platformClientIp,
+    });
+    const nonceFrom = (ip: string) =>
+      new Request(`${origin}/api/auth/nonce`, {
+        method: "POST",
+        headers: {
+          origin,
+          "content-type": "application/json",
+          "x-real-ip": ip,
+        },
+        body: JSON.stringify({ address: walletA, chainId: 31337 }),
+      });
+    // Distinct wallets would hit the per-wallet nonce limit (10) first, so
+    // spread requests over fresh addresses from one IP.
+    for (let i = 0; i < RATE_LIMITS.signInPerIp; i++) {
+      const addr =
+        privateKeyToAccount(generatePrivateKey()).address.toLowerCase();
+      const r = await ipApi(
+        "nonce",
+        new Request(`${origin}/api/auth/nonce`, {
+          method: "POST",
+          headers: {
+            origin,
+            "content-type": "application/json",
+            "x-real-ip": "203.0.113.7",
+          },
+          body: JSON.stringify({ address: addr, chainId: 31337 }),
+        }),
+      );
+      assert.equal(r.status, 200);
+    }
+    const blocked = await ipApi("nonce", nonceFrom("203.0.113.7"));
+    assert.equal(blocked.status, 429);
+    assert.match((await blocked.json()).error.message, /this network/);
+    // A second instance shares the durable counter.
+    const other = new BackendService(fixture.db, origin, authority, () => now);
+    const otherApi = createApi({
+      service: () => other,
+      origin: () => origin,
+      secure: false,
+      clientIp: platformClientIp,
+    });
+    assert.equal(
+      (await otherApi("nonce", nonceFrom("203.0.113.7"))).status,
+      429,
+    );
+    // Other clients are unaffected, and the rejected requests did not
+    // consume the global nonce budget.
+    assert.equal((await ipApi("nonce", nonceFrom("198.51.100.4"))).status, 200);
+    const { rows } = await fixture.db.query<{ hits: number }>(
+      "SELECT hits FROM trustlayer.auth_rate_limits WHERE bucket=$1",
+      [digest("request:nonce")],
+    );
+    assert.equal(rows[0].hits, RATE_LIMITS.signInPerIp + 1);
+    // Without a platform IP source (local), headers are ignored entirely.
+    const spoofed = await api("nonce", nonceFrom("203.0.113.7"));
+    assert.equal(spoofed.status, 200);
+    // The window resets after five minutes.
+    now = new Date(now.getTime() + 5 * 60_000 + 1);
+    assert.equal((await ipApi("nonce", nonceFrom("203.0.113.7"))).status, 200);
+  });
+  it("bounds authenticated API calls and downloads per wallet", async () => {
+    const login = await signIn();
+    assert.equal(
+      (await api("profile", request("GET", undefined, login.token))).status,
+      200,
+    );
+    // Pre-fill the durable bucket to the limit instead of sending 600 requests.
+    await fixture.db.query(
+      "UPDATE trustlayer.auth_rate_limits SET hits=$2 WHERE bucket=$1",
+      [digest(`api:${walletA}`), RATE_LIMITS.apiPerWallet],
+    );
+    const limited = await api(
+      "profile",
+      request("GET", undefined, login.token),
+    );
+    assert.equal(limited.status, 429);
+    assert.match((await limited.json()).error.message, /this wallet/);
+    // Another wallet keeps its own budget.
+    const loginB = await signIn(b);
+    assert.equal(
+      (await api("profile", request("GET", undefined, loginB.token))).status,
+      200,
+    );
+    // Session checks stay available so the UI can still show the signed-in state.
+    assert.equal(
+      (await api("session", request("GET", undefined, login.token))).status,
+      200,
+    );
+  });
+  it("derives client IPs only from platform headers and groups IPv6 by /64", () => {
+    const req = (headers: Record<string, string>) =>
+      new Request("https://x.example/", { headers });
+    assert.equal(
+      platformClientIp(req({ "x-real-ip": "203.0.113.7" })),
+      "203.0.113.7",
+    );
+    assert.equal(
+      platformClientIp(
+        req({ "x-vercel-forwarded-for": "198.51.100.4, 10.0.0.1" }),
+      ),
+      "198.51.100.4",
+    );
+    assert.equal(
+      platformClientIp(req({ "x-real-ip": "2001:db8:1:2:aaaa::1" })),
+      platformClientIp(
+        req({ "x-real-ip": "2001:db8:1:2:bbbb:cccc:dddd:eeee" }),
+      ),
+    );
+    assert.equal(
+      platformClientIp(req({ "x-real-ip": "2001:db8::1" })),
+      "2001:0db8:0000:0000::/64",
+    );
+    assert.equal(
+      platformClientIp(req({ "x-real-ip": "not-an-ip" })),
+      undefined,
+    );
+    // Client-controlled X-Forwarded-For is never used.
+    assert.equal(
+      platformClientIp(req({ "x-forwarded-for": "1.2.3.4" })),
+      undefined,
     );
   });
 });
