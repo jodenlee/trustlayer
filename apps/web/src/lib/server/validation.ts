@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getAddress, isAddress, zeroAddress } from "viem";
+import { LOCAL_CHAIN_ID } from "@trustlayer/contracts/metadata";
 
 export const walletSchema = z
   .string()
@@ -16,8 +17,20 @@ export const hashSchema = z
   .string()
   .regex(/^0x[0-9a-fA-F]{64}$/)
   .transform((v) => v.toLowerCase());
+/** The chain this server instance serves (set at build/start time). */
+export function servedChainId(
+  env: Record<string, string | undefined> = process.env,
+) {
+  return Number(env.NEXT_PUBLIC_TRUSTLAYER_CHAIN_ID || LOCAL_CHAIN_ID);
+}
 export const nonceSchema = z
-  .object({ address: walletSchema, chainId: z.literal(31337) })
+  .object({
+    address: walletSchema,
+    chainId: z
+      .number()
+      .int()
+      .refine((v) => v === servedChainId(), "Unsupported chain"),
+  })
   .strict();
 export const verifySchema = z
   .object({
@@ -33,7 +46,10 @@ export const profileSchema = z
   .strict();
 export const scopeSchema = z
   .object({
-    chainId: z.literal("31337"),
+    chainId: z
+      .string()
+      .regex(/^[1-9][0-9]{0,19}$/)
+      .refine((v) => Number(v) === servedChainId(), "Unsupported chain"),
     escrowAddress: walletSchema,
     deploymentHash: hashSchema,
   })

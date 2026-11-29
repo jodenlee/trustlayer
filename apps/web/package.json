@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "contracts:sync": "node scripts/sync-deployment.mjs",
+    "contracts:sync": "node --env-file-if-exists=.env.local scripts/sync-deployment.mjs",
     "predev": "npm run contracts:sync",
     "prebuild": "npm run contracts:sync",
     "dev": "next dev --hostname 127.0.0.1",

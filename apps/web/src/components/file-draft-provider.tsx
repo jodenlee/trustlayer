@@ -1,4 +1,5 @@
 "use client";
+import { activeNetwork } from "@/lib/blockchain/network";
 import {
   createContext,
   useContext,
@@ -54,7 +55,7 @@ export function FileDraftProvider({ children }: { children: ReactNode }) {
             Date.parse(expected.slice(expected.indexOf(":") + 1)) >
               Date.now() &&
             wallet.status === "connected" &&
-            wallet.chainId === 31337 &&
+            wallet.chainId === activeNetwork.chainId &&
             wallet.address?.toLowerCase() === actor
           );
         },

@@ -1,3 +1,4 @@
+import { activeNetwork, isLocalNetwork, networkLabel } from "./network";
 import { getConnection, getWalletClient } from "wagmi/actions";
 import type { QueryClient } from "@tanstack/react-query";
 import {
@@ -13,6 +14,13 @@ import {
   verifyWalletManifest,
 } from "./deployment";
 import { IntegrationError } from "./errors";
+import {
+  accountPool,
+  assertNoPooledTransactions,
+  classifyUnmined,
+  nonceGapMessage,
+  type PoolClient,
+} from "./pool";
 import {
   createTransactionController,
   requestWalletSignature,
@@ -55,7 +63,7 @@ export function makeProtocolController(
     if (chainId !== localChain.id)
       throw new IntegrationError(
         "network",
-        "Switch to Hardhat Local (31337) before signing.",
+        `Switch to ${networkLabel} before signing.`,
       );
     const manifest = await loadManifest();
     assertReviewScope(details.expectedScope, manifest);
@@ -84,6 +92,12 @@ export function makeProtocolController(
       throw new IntegrationError(
         "network",
         "Wallet account or chain changed before signing.",
+      );
+    // The node's pool survives page refreshes and wallet restarts, unlike this
+    // session's memory: never send a new write while it still holds one.
+    if (trackTransaction)
+      assertNoPooledTransactions(
+        await accountPool(localClient as unknown as PoolClient, address),
       );
     if (trackTransaction) attemptId = session.begin(manifest, address, details);
     const assertCurrent = async () => {
@@ -115,20 +129,48 @@ export function makeProtocolController(
           .catch(() => {});
     },
     wait: async (hash, onReplaced) => {
-      const receipt = await localClient.waitForTransactionReceipt({
+      let settled = false;
+      const receipt = localClient.waitForTransactionReceipt({
         hash,
-        confirmations: 1,
-        timeout: 60_000,
-        pollingInterval: 1000,
+        confirmations: activeNetwork.confirmations,
+        timeout: activeNetwork.receiptTimeoutMs,
+        pollingInterval: isLocalNetwork ? 1000 : 4000,
         onReplaced: (replacement) =>
           onReplaced({
             reason: replacement.reason,
             hash: replacement.transactionReceipt.transactionHash,
           }),
       });
-      if (validatedManifest)
-        await verifyManifest(localClient, validatedManifest);
-      return receipt;
+      // A transaction queued behind a nonce gap never produces a receipt.
+      // Detect it from the node instead of waiting out the timeout.
+      // Public RPCs do not expose other accounts' queues; only diagnose locally.
+      const gap = (async (): Promise<never> => {
+        if (!isLocalNetwork) return new Promise<never>(() => {});
+        for (;;) {
+          await new Promise((r) => setTimeout(r, 2000));
+          if (settled) return new Promise<never>(() => {});
+          const status = await classifyUnmined(
+            localClient as unknown as PoolClient,
+            hash,
+          ).catch(() => undefined);
+          if (settled) return new Promise<never>(() => {});
+          if (status?.kind === "nonce-gap")
+            throw new IntegrationError(
+              "nonce",
+              nonceGapMessage(status.nonce, status.expected),
+            );
+        }
+      })();
+      try {
+        const result = await Promise.race([receipt, gap]);
+        if (validatedManifest)
+          await verifyManifest(localClient, validatedManifest);
+        return result;
+      } finally {
+        settled = true;
+        receipt.catch(() => {});
+        gap.catch(() => {});
+      }
     },
     refresh: () =>
       queryClient.invalidateQueries(

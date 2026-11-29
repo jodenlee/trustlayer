@@ -1,30 +1,46 @@
-import { LOCAL_CHAIN_ID } from "@trustlayer/contracts/metadata";
 import { createConfig, http } from "wagmi";
 import { injected } from "wagmi/connectors";
-import { createPublicClient, defineChain } from "viem";
-import { LOCAL_RPC_URL } from "./deployment";
+import { createPublicClient, defineChain, type Chain } from "viem";
+import { sepolia } from "viem/chains";
+import { ACTIVE_RPC_URL, activeNetwork } from "./network";
 
-export const localChain = defineChain({
-  id: LOCAL_CHAIN_ID,
-  name: "Hardhat Local",
-  nativeCurrency: { name: "Local Ether", symbol: "ETH", decimals: 18 },
-  rpcUrls: { default: { http: [LOCAL_RPC_URL] } },
-  testnet: true,
-});
+/** The one chain this app instance serves (local Anvil by default, or Sepolia). */
+export const activeChain: Chain =
+  activeNetwork.key === "sepolia"
+    ? defineChain({
+        ...sepolia,
+        rpcUrls: { default: { http: [ACTIVE_RPC_URL] } },
+      })
+    : defineChain({
+        id: activeNetwork.chainId,
+        name: activeNetwork.name,
+        nativeCurrency: { name: "Local Ether", symbol: "ETH", decimals: 18 },
+        rpcUrls: { default: { http: [ACTIVE_RPC_URL] } },
+        testnet: true,
+      });
+/** Historical name; the active chain may be public. */
+export const localChain = activeChain;
+const timeout = activeNetwork.kind === "local" ? 5000 : 15_000;
 export const localClient = createPublicClient({
-  chain: localChain,
-  transport: http(LOCAL_RPC_URL, { retryCount: 0, timeout: 5000 }),
+  chain: activeChain,
+  transport: http(ACTIVE_RPC_URL, {
+    retryCount: activeNetwork.kind === "local" ? 0 : 2,
+    timeout,
+  }),
 });
 export function makeWalletConfig() {
   return createConfig({
-    chains: [localChain],
+    chains: [activeChain],
     ssr: true,
     multiInjectedProviderDiscovery: true,
     connectors: [
       injected({ shimDisconnect: true, unstable_shimAsyncInject: 1500 }),
     ],
     transports: {
-      [localChain.id]: http(LOCAL_RPC_URL, { retryCount: 0, timeout: 5000 }),
+      [activeChain.id]: http(ACTIVE_RPC_URL, {
+        retryCount: activeNetwork.kind === "local" ? 0 : 2,
+        timeout,
+      }),
     },
   });
 }

@@ -107,12 +107,16 @@ export function useProjectHistory(
       config && deploymentScope(config.manifest),
     ],
     enabled: deployment.ready && !!config,
+    // Public manifests record the deployment block: ordinary public RPCs
+    // cannot serve the historical state a getCode binary search needs.
     queryFn: () =>
-      findDeploymentBlock(
-        localClient,
-        config!.contracts.MockUSD.address,
-        BigInt(config!.manifest.verifiedBlock.number),
-      ),
+      config!.manifest.deploymentBlock !== undefined
+        ? Promise.resolve(BigInt(config!.manifest.deploymentBlock))
+        : findDeploymentBlock(
+            localClient,
+            config!.contracts.MockUSD.address,
+            BigInt(config!.manifest.verifiedBlock.number),
+          ),
     staleTime: Infinity,
   });
   const query = useInfiniteQuery({

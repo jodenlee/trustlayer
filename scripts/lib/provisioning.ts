@@ -50,7 +50,7 @@ export async function provisionLocalTokens(
   const recipients = provisioningRecipients(env);
   const manifest = parseLocalDeployment(manifestValue);
   if (manifest.ephemeral) throw new Error("Use the persistent local deployment export; ephemeral verification manifests cannot provision wallets.");
-  assertProvisioningRpc(manifest.rpcUrl);
+  assertProvisioningRpc(manifest.rpcUrl ?? "");
   const protectedAddresses = new Set(Object.values(manifest.contracts).map((c) => c.address.toLowerCase()));
   if (recipients.some((r) => protectedAddresses.has(r.address.toLowerCase())))
     throw new Error("A recipient is a protocol contract, not a development wallet. Correct the five wallet addresses.");
@@ -142,7 +142,7 @@ export async function provisionLocalTokens(
 
 /** Reuses the verified mint holder's unlocked development account; no setBalance or keys. */
 export async function provisionNative(viem: HardhatViemHelpers, manifest: LocalDeployment, env: ProvisioningEnvironment, holder: Address, log: (message: string) => void = console.log) {
-  assertProvisioningRpc(manifest.rpcUrl);
+  assertProvisioningRpc(manifest.rpcUrl ?? "");
   const recipients = provisioningRecipients(env).map(r => ({ ...r, target: provisioningAmount(env[`${r.env}_ETH`] ?? env.TRUSTLAYER_ETH_TARGET, 18, 10n ** 19n) }));
   const client = await viem.getPublicClient();
   await assertDeploymentOnChain(client, manifest);

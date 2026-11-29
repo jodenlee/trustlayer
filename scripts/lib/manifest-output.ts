@@ -3,7 +3,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import {
   assertDeploymentOnChain,
-  parseLocalDeployment,
+  networkFor,
+  parseDeployment,
   type LocalDeployment,
 } from "../../packages/contracts/src/index.js";
 import type { PublicClient } from "viem";
@@ -16,7 +17,7 @@ export async function writeDeploymentExport(
 ) {
   let existing: LocalDeployment | undefined;
   try {
-    existing = parseLocalDeployment(JSON.parse(await readFile(path, "utf8")));
+    existing = parseDeployment(JSON.parse(await readFile(path, "utf8")));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
@@ -37,7 +38,9 @@ export async function writeDeploymentExport(
       manifest.ephemeral,
       "Existing export has different provenance.",
     );
+    assert.equal(existing.chainId, manifest.chainId, "Existing export belongs to another chain.");
     if (
+      networkFor(existing.chainId).kind === "local" &&
       !existing.chainIdentity &&
       !existing.hardhatInstanceId &&
       !existing.ephemeral
