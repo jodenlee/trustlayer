@@ -93,6 +93,8 @@ test("file states are distinguished for the people who can see them", () => {
     dispute_id: null,
     transaction_hash: null,
     created_at: "2026-12-03T00:00:00.000Z",
+    kind: "file",
+    manifest_id: null,
   };
   assert.equal(fileStateLabel(base), "Uploaded · not submitted yet");
   assert.equal(

@@ -4,6 +4,7 @@ import type { BackendService } from "./service";
 import type { MetadataScope } from "./validation";
 import type { AttachmentContext } from "./chain";
 import { ApiError } from "./errors";
+import type { Sql } from "./db";
 import {
   sha256,
   safeFilename,
@@ -11,6 +12,13 @@ import {
   type PrivateStorage,
 } from "./storage";
 import type { FileCategory, FileRecord } from "../files";
+import {
+  MANIFEST_FILENAME,
+  MANIFEST_MEDIA_TYPE,
+  ManifestError,
+  parseManifest,
+  type SubmissionManifest,
+} from "../submission-manifest";
 
 export interface FileTarget extends MetadataScope {
   projectId: string;
@@ -42,6 +50,8 @@ const publicFile = (r: StoredFile): FileRecord => ({
   milestone_index: r.milestone_index,
   dispute_id: r.dispute_id === null ? null : String(r.dispute_id),
   transaction_hash: r.transaction_hash,
+  kind: r.kind ?? "file",
+  manifest_id: r.manifest_id ?? null,
   created_at: new Date(r.created_at).toISOString(),
 });
 const participant = (c: AttachmentContext, wallet: string) =>
@@ -127,13 +137,81 @@ function chainReferenced(row: StoredFile, c: AttachmentContext) {
  * uploader can download it until that association succeeds.
  */
 function pendingAssociation(row: StoredFile, c: AttachmentContext) {
-  return (
-    row.category === "deliverable" &&
-    row.status === "ready" &&
-    row.uploader === c.freelancer &&
-    c.milestone.state !== 0 &&
-    chainReferenced(row, c)
+  if (row.status !== "ready" || !chainReferenced(row, c)) return false;
+  if (row.category === "deliverable")
+    return row.uploader === c.freelancer && c.milestone.state !== 0;
+  // Case submissions: the opener's opening, or the counterparty's response.
+  if (row.category === "opening") return row.uploader === c.dispute?.opener;
+  if (row.category === "response")
+    return participant(c, row.uploader) && row.uploader !== c.dispute?.opener;
+  return false;
+}
+/**
+ * Validate that a manifest is bound to exactly this deployment, project,
+ * milestone, category and case, and resolve each committed attachment to a
+ * file the same uploader already uploaded there with identical hash, size,
+ * type and name. Returns the attachment IDs still to be linked (none for
+ * off-chain case evidence, which is linked on upload).
+ */
+async function manifestAttachments(
+  sql: Sql,
+  m: SubmissionManifest,
+  o: {
+    c: AttachmentContext;
+    target: FileTarget;
+    category: FileCategory;
+    deployment: string;
+    uploader: string;
+  },
+): Promise<string[]> {
+  const caseBound = o.category === "response" || o.category === "evidence";
+  const caseId = caseBound ? (o.target.disputeId ?? null) : null;
+  if (
+    m.kind !== o.category ||
+    m.chainId !== o.c.manifest.chainId ||
+    m.escrow !== o.c.manifest.contracts.TrustEscrow.address.toLowerCase() ||
+    m.projectId !== o.target.projectId ||
+    m.milestoneIndex !== o.target.milestoneIndex ||
+    m.disputeId !== caseId
+  )
+    throw new ApiError(
+      422,
+      "manifest_scope",
+      "The submission does not belong to this project, milestone or case.",
+    );
+  if (!m.attachments.length) return [];
+  const { rows } = await sql.query<StoredFile>(
+    `SELECT * FROM trustlayer.files WHERE deployment_id=$1 AND project_id=$2 AND milestone_index=$3 AND category=$4 AND uploader=$5 AND kind='file' AND content_hash = ANY($6::text[]) AND COALESCE(dispute_id,-1)=COALESCE($7::numeric,-1)
+     AND (status='linked' AND category='evidence' OR status='ready' AND manifest_id IS NULL) ORDER BY created_at`,
+    [
+      o.deployment,
+      o.target.projectId,
+      o.target.milestoneIndex,
+      o.category,
+      o.uploader,
+      m.attachments.map((a) => a.sha256),
+      caseId,
+    ],
   );
+  const ids: string[] = [];
+  for (const a of m.attachments) {
+    const row = rows.find(
+      (r) =>
+        r.content_hash === a.sha256 &&
+        r.byte_size === a.byteSize &&
+        r.media_type === a.mediaType &&
+        r.filename === a.name &&
+        !ids.includes(r.id),
+    );
+    if (!row)
+      throw new ApiError(
+        409,
+        "manifest_attachment",
+        "Each attached file must already be uploaded by you to this milestone (or case) before it can be committed.",
+      );
+    ids.push(row.id);
+  }
+  return o.category === "evidence" ? [] : ids;
 }
 export class FileService {
   constructor(
@@ -222,7 +300,29 @@ export class FileService {
     type: string,
     bytes: Uint8Array,
     expectedHash: string,
+    kind: "file" | "manifest" = "file",
   ) {
+    let manifest: SubmissionManifest | undefined;
+    if (kind === "manifest") {
+      if (type !== MANIFEST_MEDIA_TYPE)
+        throw new ApiError(
+          415,
+          "manifest_type",
+          "Submission manifests are canonical UTF-8 JSON text.",
+        );
+      try {
+        manifest = parseManifest(bytes);
+      } catch (error) {
+        throw new ApiError(
+          422,
+          "manifest_invalid",
+          error instanceof ManifestError
+            ? error.message
+            : "The submission manifest is invalid.",
+        );
+      }
+      name = MANIFEST_FILENAME;
+    }
     if (
       category === "deliverable" || category === "opening"
         ? target.disputeId !== undefined
@@ -302,6 +402,14 @@ export class FileService {
         return { row: claimed.rows[0], done: false };
       }
       mayUpload(c, wallet, category);
+      if (manifest)
+        await manifestAttachments(sql, manifest, {
+          c,
+          target,
+          category,
+          deployment,
+          uploader: wallet,
+        });
       const count = (
         await sql.query<{ n: number }>(
           "SELECT count(*)::int n FROM trustlayer.files WHERE deployment_id=$1 AND project_id=$2 AND milestone_index=$3 AND uploader=$4 AND status<>'deleted'",
@@ -315,8 +423,8 @@ export class FileService {
           "Your wallet has reached its 20-file limit for this milestone. The counterparty has a separate allowance; uploaded bytes are retained.",
         );
       const inserted = await sql.query<StoredFile>(
-        `INSERT INTO trustlayer.files(id,deployment_id,project_id,milestone_index,dispute_id,category,uploader,idempotency_key,filename,media_type,byte_size,content_hash,bucket,object_path,status,accepted_chain_time)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'uploading',$15) RETURNING *`,
+        `INSERT INTO trustlayer.files(id,deployment_id,project_id,milestone_index,dispute_id,category,uploader,idempotency_key,filename,media_type,byte_size,content_hash,bucket,object_path,status,accepted_chain_time,kind)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'uploading',$15,$16) RETURNING *`,
         [
           id,
           deployment,
@@ -333,6 +441,7 @@ export class FileService {
           this.storage.bucket,
           `v1/${deployment}/${id}`,
           String(c.now),
+          kind,
         ],
       );
       return { row: inserted.rows[0], done: false };
@@ -576,6 +685,36 @@ export class FileService {
             r.category === "deliverable" ? null : c.dispute!.id,
           ],
         );
+        if (r.kind === "manifest") {
+          // The verified manifest commits to its attachments' exact hashes:
+          // link exactly those files in the same transaction, or nothing.
+          const committed = parseManifest(stored);
+          const ids = await manifestAttachments(sql, committed, {
+            c,
+            target,
+            category: r.category,
+            deployment: r.deployment_id,
+            uploader,
+          });
+          if (ids.length) {
+            const bound = await sql.query(
+              "UPDATE trustlayer.files SET status='linked',transaction_hash=$2,confirmed_block=$3,dispute_id=$4,manifest_id=$5 WHERE id = ANY($1::uuid[]) AND status='ready' AND manifest_id IS NULL RETURNING id",
+              [
+                ids,
+                transaction,
+                String(block),
+                r.category === "deliverable" ? null : c.dispute!.id,
+                id,
+              ],
+            );
+            if (bound.rows.length !== ids.length)
+              throw new ApiError(
+                409,
+                "manifest_attachment",
+                "A committed attachment is no longer available to link.",
+              );
+          }
+        }
         return publicFile(saved.rows[0]);
       } catch (error) {
         if ((error as { code?: string }).code === "23505")
