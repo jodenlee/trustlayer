@@ -8,7 +8,40 @@ import {
 import { installWallet, accountA, accountB } from "./wallet-fixture";
 import { installAuth, signIn, switchAccount } from "./auth-fixture";
 import type { Address } from "viem";
-const hash = `0x${"a".repeat(64)}`;
+import { buildManifest, sha256Hex } from "../src/lib/submission-manifest";
+const reason =
+  "The delivery is incomplete: the export feature is missing. I request a full refund.";
+/** The fingerprint a correct client must commit for this written content. */
+async function expectedHash(
+  state: {
+    manifest: {
+      chainId: number;
+      contracts: { TrustEscrow: { address: string } };
+    };
+  },
+  kind: "opening" | "response",
+  text: string,
+) {
+  return sha256Hex(
+    buildManifest({
+      kind,
+      chainId: state.manifest.chainId,
+      escrow: state.manifest.contracts.TrustEscrow.address,
+      projectId: 0n,
+      milestoneIndex: 0,
+      disputeId: kind === "response" ? 0n : null,
+      text,
+      attachments: [],
+    }),
+  );
+}
+async function prepareReason(page: Page, text = reason) {
+  await page.getByLabel("Dispute reason").fill(text);
+  await page
+    .getByRole("button", { name: "Prepare dispute submission", exact: true })
+    .click();
+  await expect(page.getByTestId("submission-prepared")).toBeVisible();
+}
 async function open(
   page: Page,
   state: ReturnType<typeof arbitrationRpc>,
@@ -27,7 +60,7 @@ async function openingPanel(page: Page) {
       hasText: "Problem with this milestone? Open a dispute",
     })
     .click();
-  await expect(page.getByLabel("Opening evidence hash")).toBeVisible();
+  await expect(page.getByLabel("Dispute reason")).toBeVisible();
 }
 async function review(page: Page, title: string) {
   await page.getByRole("button", { name: title, exact: true }).click();
@@ -54,7 +87,7 @@ for (const actor of [accountA, accountB])
     const state = arbitrationRpc();
     await open(page, state, "/projects/0", actor);
     await openingPanel(page);
-    await page.getByLabel("Opening evidence hash").fill(hash);
+    await prepareReason(page);
     await confirmed(page, "Approve 15 mUSD dispute fee");
     expect(state.cases).toHaveLength(0);
     expect(state.projects[0].milestones[0].state).toBe(1);
@@ -64,6 +97,10 @@ for (const actor of [accountA, accountB])
       page.getByText("Response window", { exact: true }),
     ).toBeVisible();
     expect(state.cases[0].opener.toLowerCase()).toBe(actor.toLowerCase());
+    // The written reason is committed: the on-chain hash is its manifest's.
+    expect(state.cases[0].evidenceHash.toLowerCase()).toBe(
+      await expectedHash(state, "opening", reason),
+    );
     expect(state.writes).toEqual(["approve", "openDispute"]);
     await page
       .getByRole("main")
@@ -87,7 +124,7 @@ test("insufficient opener balance prevents approval and fee collection", async (
   const state = arbitrationRpc({ balance: 14_000_000n });
   await open(page, state, "/projects/0");
   await openingPanel(page);
-  await page.getByLabel("Opening evidence hash").fill(hash);
+  await prepareReason(page);
   await expect(
     page.getByRole("button", {
       name: "Approve 15 mUSD dispute fee",
@@ -105,7 +142,7 @@ test("fresh opening preflight prevents duplicate cases and stale review deadline
   const state = arbitrationRpc();
   await open(page, state, "/projects/0");
   await openingPanel(page);
-  await page.getByLabel("Opening evidence hash").fill(hash);
+  await prepareReason(page);
   await confirmed(page, "Approve 15 mUSD dispute fee");
   await page.getByRole("button", { name: "Open dispute", exact: true }).click();
   state.advance(state.projects[0].milestones[0].reviewEnd + 1n);
@@ -125,7 +162,7 @@ test("juror shortage fails opening without freezing or paying the fee", async ({
   const state = arbitrationRpc({ jurorsReady: false });
   await open(page, state, "/projects/0");
   await openingPanel(page);
-  await page.getByLabel("Opening evidence hash").fill(hash);
+  await prepareReason(page);
   await confirmed(page, "Approve 15 mUSD dispute fee");
   await review(page, "Open dispute");
   await expect(
@@ -139,12 +176,18 @@ test("counterparty records one public response during the response window", asyn
 }) => {
   const state = arbitrationRpc({ opened: true });
   await open(page, state, "/disputes/0", accountB);
-  await page.getByLabel("Response evidence hash").fill(hash);
-  await confirmed(page, "Record response hash");
+  const response = "The export feature was delivered in the second build.";
+  await page.getByLabel("Your written response").fill(response);
+  await page
+    .getByRole("button", { name: "Prepare response", exact: true })
+    .click();
+  await confirmed(page, "Record response");
   await expect(
-    page.getByRole("button", { name: "Record response hash", exact: true }),
+    page.getByRole("button", { name: "Record response", exact: true }),
   ).toHaveCount(0);
-  expect(state.cases[0].responseHash).toBe(hash);
+  expect(state.cases[0].responseHash.toLowerCase()).toBe(
+    await expectedHash(state, "response", response),
+  );
 });
 test("registration, exact allowance, deposit, top-up and unlocked withdrawal are separate transactions", async ({
   page,
@@ -461,4 +504,45 @@ test("fresh vote preflight rejects a deadline that expires while review is open"
     page.getByRole("dialog").getByText(/does not permit this action/),
   ).toBeInViewport();
   expect(state.writes).toEqual([]);
+});
+
+test("a dispute cannot be opened without a written reason", async ({
+  page,
+}) => {
+  const state = arbitrationRpc();
+  await open(page, state, "/projects/0");
+  await openingPanel(page);
+  await page
+    .getByRole("button", { name: "Prepare dispute submission", exact: true })
+    .click();
+  await expect(page.getByText(/Write an explanation first/)).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Approve 15 mUSD dispute fee",
+      exact: true,
+    }),
+  ).toBeDisabled();
+  expect(state.writes).toEqual([]);
+});
+test("assigned jurors read the verified dispute reason in the case record", async ({
+  page,
+}) => {
+  const state = arbitrationRpc();
+  await open(page, state, "/projects/0");
+  await openingPanel(page);
+  await prepareReason(page);
+  await confirmed(page, "Approve 15 mUSD dispute fee");
+  await review(page, "Open dispute");
+  await expect(page).toHaveURL(/\/disputes\/0$/);
+  await switchAccount(page, jurorA);
+  const record = page.getByRole("article", { name: "Dispute reason" });
+  await expect(record).toContainText("export feature is missing");
+  await expect(record.getByTestId("integrity")).toContainText(
+    "matches the fingerprint recorded on-chain",
+  );
+  // Raw IDs stay in routes and contract calls; people see Dispute #1.
+  await expect(
+    page.getByRole("heading", { name: "Dispute #1", exact: true }),
+  ).toBeVisible();
+  expect(state.cases).toHaveLength(1);
 });

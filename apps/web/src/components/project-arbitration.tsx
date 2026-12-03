@@ -1,4 +1,5 @@
 "use client";
+import { SubmissionComposer } from "./submission-composer";
 import { disputeLabel, projectLabel } from "@/lib/display-ids";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,12 +18,12 @@ import {
 } from "@/lib/blockchain/projects";
 import { describeError } from "@/lib/blockchain/errors";
 import { ReviewedAction } from "./reviewed-action";
-import { Disclosure, Field, Input, KeyValue } from "./ui";
+import { Disclosure, KeyValue } from "./ui";
 import { Money } from "./money";
 import { useWorkflowInput } from "./workflow-provider";
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { PrivateFiles, fileAssociationUrl } from "./private-files";
+import { fileAssociationUrl } from "./private-files";
 import { backendRequest } from "@/lib/auth-client";
 import type { FileRecord } from "@/lib/files";
 import { useUi } from "./providers";
@@ -98,34 +99,29 @@ export function ProjectArbitration({
             { label: "Dispute fee", value: <Money amount={DISPUTE_FEE} /> },
           ]}
         />
-        <PrivateFiles
+        <SubmissionComposer
           key={`${deploymentScope(read.deployment.data!.manifest)}:${read.deployment.address}`}
           manifest={read.deployment.data!.manifest}
           projectId={project.id}
           index={index}
           category="opening"
+          requireText
+          textLabel="Dispute reason"
+          textHint="Explain the disagreement and the resolution you’re asking for (for example a full or partial refund). Visible only to the other party and the assigned jurors."
+          prepareLabel="Prepare dispute submission"
           canUpload
-          onSelected={(file) => {
+          onPrepared={({ file }) => {
             setEvidence(file.content_hash);
             setAttachment({
               file,
               scope: deploymentScope(read.deployment.data!.manifest),
             });
           }}
+          onCleared={() => {
+            setEvidence("");
+            setAttachment(undefined);
+          }}
         />
-        <Field
-          id={`dispute-evidence-${index}`}
-          label="Opening evidence hash"
-          hint="Filled in automatically after a private upload. Only this fingerprint is recorded publicly; the file stays off-chain."
-        >
-          <Input
-            id={`dispute-evidence-${index}`}
-            value={evidence}
-            spellCheck={false}
-            onChange={(e) => setEvidence(e.target.value.trim())}
-            placeholder="0x followed by 64 hexadecimal characters"
-          />
-        </Field>
         {view.balance < DISPUTE_FEE && (
           <p role="alert" className="form-error">
             Insufficient mUSD: the opener needs 15 mUSD to pay the fee.

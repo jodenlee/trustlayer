@@ -1,4 +1,6 @@
 "use client";
+import { useQueryClient } from "@tanstack/react-query";
+import { SubmissionComposer } from "./submission-composer";
 import { disputeLabel, projectLabel } from "@/lib/display-ids";
 import Link from "next/link";
 import { useState } from "react";
@@ -25,9 +27,7 @@ import {
   CardHeading,
   Disclosure,
   EmptyState,
-  Field,
   Hash,
-  Input,
   KeyValue,
   Notice,
   PageHeading,
@@ -58,6 +58,7 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
     scope: string;
   }>();
   const { toast } = useUi();
+  const queries = useQueryClient();
   const [response, setResponse] = useWorkflowInput(
     read.deployment.data?.manifest,
     read.deployment.address,
@@ -112,28 +113,24 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
   };
   const manifest = read.deployment.data!.manifest;
   const canSeeFiles = ["Client", "Freelancer", "Juror"].includes(role);
-  const files = (category: "response" | "evidence") =>
-    canSeeFiles ? (
-      <PrivateFiles
-        key={`${deploymentScope(manifest)}:${account}:${id}`}
-        manifest={manifest}
-        projectId={d.projectId}
-        index={Number(d.milestoneIndex)}
-        disputeId={id}
-        category={category}
-        canUpload={
-          role !== "Juror" && d.status === 1 && view.now < d.responseDeadline
-        }
-        onSelected={
-          category === "response"
-            ? (file) => {
-                setResponse(file.content_hash);
-                setAttachment({ file, scope: deploymentScope(manifest) });
-              }
-            : undefined
-        }
-      />
-    ) : null;
+  const evidenceOpen =
+    role !== "Juror" && d.status === 1 && view.now < d.responseDeadline;
+  // One chronological list of everything submitted in the case.
+  const caseFiles = canSeeFiles ? (
+    <PrivateFiles
+      key={`${deploymentScope(manifest)}:${account}:${id}`}
+      manifest={manifest}
+      projectId={d.projectId}
+      index={Number(d.milestoneIndex)}
+      disputeId={id}
+      category="evidence"
+      canUpload={false}
+      committed={{
+        opening: d.evidenceHash,
+        response: ZERO.test(d.responseHash) ? undefined : d.responseHash,
+      }}
+    />
+  ) : null;
 
   const stageCopy = {
     "Response window": {
@@ -247,26 +244,33 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
               <div className="action-box" aria-label="Your response">
                 <h3>Your response</h3>
                 <p className="small text-muted">
-                  You can record one response before the deadline. Upload your
-                  evidence privately; its fingerprint is recorded on-chain.
+                  You can record one response before the deadline. Write your
+                  side and attach supporting files if you like; only their
+                  combined fingerprint is recorded on-chain.
                 </p>
-                {files("response")}
-                <Field
-                  id="response-hash"
-                  label="Response evidence hash"
-                  hint="Filled in automatically after a private upload."
-                >
-                  <Input
-                    id="response-hash"
-                    spellCheck={false}
-                    value={response}
-                    placeholder="0x followed by 64 hexadecimal characters"
-                    onChange={(e) => setResponse(e.target.value.trim())}
-                  />
-                </Field>
+                <SubmissionComposer
+                  key={`${deploymentScope(manifest)}:${account}:response:${id}`}
+                  manifest={manifest}
+                  projectId={d.projectId}
+                  index={Number(d.milestoneIndex)}
+                  disputeId={id}
+                  category="response"
+                  textLabel="Your written response"
+                  textHint="Explain your side of the disagreement and what outcome you consider fair. Visible only to the other party and the assigned jurors."
+                  prepareLabel="Prepare response"
+                  canUpload
+                  onPrepared={({ file }) => {
+                    setResponse(file.content_hash);
+                    setAttachment({ file, scope: deploymentScope(manifest) });
+                  }}
+                  onCleared={() => {
+                    setResponse("");
+                    setAttachment(undefined);
+                  }}
+                />
                 <div className="button-row">
                   <ReviewedAction
-                    title="Record response hash"
+                    title="Record response"
                     closeAfterConfirmed={false}
                     details={details}
                     disabled={read.isFetching || !validEvidenceHash(response)}
@@ -307,8 +311,9 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
                     }}
                   >
                     <p>
-                      Record this response fingerprint once. This doesn’t upload
-                      files, extend deadlines or change the jurors.
+                      Record your response once. Its fingerprint commits your
+                      written response and attachments; it doesn’t extend
+                      deadlines or change the jurors.
                     </p>
                     <p className="mt-2 small">
                       <Hash value={response} />
@@ -417,7 +422,7 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
           <Card label="Evidence">
             <CardHeading
               title="Evidence"
-              description="Only the opening and response fingerprints are recorded on-chain. Files stay private to the parties and assigned jurors."
+              description="The dispute reason and response are committed on-chain by fingerprint. All content stays private to the parties and assigned jurors."
             />
             <CardBody>
               <div className="address-line">
@@ -432,13 +437,35 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
                   <Hash value={d.responseHash} />
                 )}
               </div>
-              {!allowed.respond && canSeeFiles && (
-                <div className="mt-3">{files("evidence")}</div>
+              {caseFiles && <div className="mt-3">{caseFiles}</div>}
+              {evidenceOpen && (
+                <div className="mt-3 action-box" aria-label="Add evidence">
+                  <h3>Add evidence</h3>
+                  <SubmissionComposer
+                    key={`${deploymentScope(manifest)}:${account}:evidence:${id}`}
+                    manifest={manifest}
+                    projectId={d.projectId}
+                    index={Number(d.milestoneIndex)}
+                    disputeId={id}
+                    category="evidence"
+                    final
+                    textLabel="Additional evidence"
+                    textHint="Add context, clarifications or links. Saved immediately and can’t be edited."
+                    prepareLabel="Add evidence"
+                    canUpload
+                    onPrepared={() =>
+                      void queries.invalidateQueries({
+                        queryKey: ["private-files"],
+                      })
+                    }
+                  />
+                </div>
               )}
               <p className="small text-faint mt-3">
-                Parties can add supplementary files until the response deadline.
-                Those files are kept off-chain and remain readable by the
-                parties and assigned jurors after the case closes.
+                Parties can add written evidence and files until the response
+                deadline. Additional evidence is kept off-chain, can’t be edited
+                and stays readable by the parties and assigned jurors after the
+                case closes.
               </p>
             </CardBody>
           </Card>

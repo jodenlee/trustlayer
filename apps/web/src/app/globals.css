@@ -1275,6 +1275,63 @@ a.row-title:hover {
 .action-box h3 {
   font-size: 13.5px;
 }
+/* Submission composer: written content and attachments stay distinct. */
+.composer-part {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.attached {
+  display: grid;
+  gap: 6px;
+}
+.attached li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.attached .file-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* A committed submission (milestone delivery, dispute reason, response). */
+.submission {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--brand);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.submission-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.submission-head h4 {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.submission-text {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.integrity {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .input-action {
   display: flex;
   gap: 8px;
