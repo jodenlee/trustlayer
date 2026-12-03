@@ -513,6 +513,12 @@ export function ChainProjectDetail({ id }: { id: bigint }) {
                         projectId={id}
                         index={index}
                         category="deliverable"
+                        submittedHash={
+                          m.state !== 0 &&
+                          m.evidenceHash !== `0x${"0".repeat(64)}`
+                            ? m.evidenceHash
+                            : undefined
+                        }
                         canUpload={isCurrent && available.submit}
                         onSelected={(file) => {
                           setEvidence(file.content_hash);

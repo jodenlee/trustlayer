@@ -14,6 +14,11 @@ export interface FileRecord {
   dispute_id: string | null;
   transaction_hash: string | null;
   created_at: string;
+  /**
+   * "pending": a staged deliverable whose hash matches the live on-chain
+   * submission but whose receipt association is not recorded yet.
+   */
+  association?: "pending";
 }
 export interface PersistentProject {
   id: string;
@@ -28,3 +33,18 @@ export const FILE_TYPES = [
   "image/jpeg",
   "text/plain",
 ] as const;
+/** Plain-language state of a private file for the people who can see it. */
+export function fileStateLabel(file: FileRecord) {
+  if (file.category === "evidence") return "Off-chain case attachment";
+  if (file.status === "linked")
+    return "Submitted · Confirmed on-chain reference";
+  if (file.association === "pending")
+    return "Submitted on-chain · file link pending";
+  if (file.status === "ready")
+    return file.category === "deliverable"
+      ? "Uploaded · not submitted yet"
+      : "Uploaded · not yet referenced on-chain";
+  if (file.status === "uploading") return "Upload in progress";
+  if (file.status === "failed") return "Upload failed";
+  return file.status;
+}
