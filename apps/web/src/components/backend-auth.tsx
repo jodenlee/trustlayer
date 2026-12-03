@@ -76,10 +76,7 @@ export function BackendProfileCard() {
   const profile = useProfile();
   return (
     <Card label="Profile">
-      <CardHeading
-        title="Profile"
-        description="Saved to your wallet-linked account, separate from blockchain data."
-      />
+      <CardHeading title="Your details" />
       <CardBody>
         {profile.isPending && (
           <p className="small text-muted">Loading profile…</p>

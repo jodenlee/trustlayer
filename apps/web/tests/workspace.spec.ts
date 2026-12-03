@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { navigate } from "./navigation";
 import { installRpc, installWallet } from "./wallet-fixture";
 import {
   completeSignIn,
@@ -16,7 +17,7 @@ const protectedRoutes = [
   ["/disputes", "Disputes"],
   ["/juror", "Jury"],
   ["/transactions", "Transactions"],
-  ["/settings", "Settings"],
+  ["/settings", "Profile"],
 ] as const;
 
 function noOverflow(page: Page) {
@@ -139,7 +140,7 @@ test("restoration waits for the wallet before deciding", async ({ page }) => {
   await expect(page).toHaveURL(/\/settings$/);
   await page.evaluate(() => window.__testWallet.resumeReconnection());
   await expect(
-    page.getByRole("heading", { name: "Settings", exact: true }),
+    page.getByRole("heading", { name: "Profile", exact: true }),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/settings$/);
 });
@@ -230,11 +231,11 @@ test("explicit sign-out returns to sign-in and does not re-sign", async ({
   await installRpc(page);
   const auth = await installAuth(page);
   await signIn(page, "/dashboard");
-  if (testInfo.project.name !== "desktop")
-    await page.getByRole("button", { name: "Open navigation" }).click();
+  if (testInfo.project.name !== "desktop") await navigate(page, "Profile");
   await page
     .getByRole("button", { name: "Sign out", exact: true })
     .filter({ visible: true })
+    .first()
     .click();
   await expect(page).toHaveURL("/sign-in");
   await expect(
@@ -289,17 +290,12 @@ test("post-sign-in destinations cannot leave the application", async ({
   await completeSignIn(page, "/dashboard");
 });
 
-test("navigation is usable on this viewport", async ({ page }, testInfo) => {
+test("navigation is usable on this viewport", async ({ page }) => {
   await installWallet(page);
   await installRpc(page);
   await installAuth(page);
   await signIn(page, "/dashboard");
-  if (testInfo.project.name !== "desktop")
-    await page.getByRole("button", { name: "Open navigation" }).click();
-  const navigation = page
-    .getByRole("navigation", { name: "Workspace navigation" })
-    .filter({ visible: true });
-  await navigation.getByRole("link", { name: "Projects", exact: true }).click();
+  await navigate(page, "Projects");
   await expect(page).toHaveURL(/\/projects$/);
   await expect(
     page.getByRole("heading", { name: "No on-chain projects yet" }),
@@ -373,7 +369,7 @@ test("milestone form enforces the one-to-five range", async ({ page }) => {
 
 test("profile name and token precision preferences apply across pages", async ({
   page,
-}, testInfo) => {
+}) => {
   await installWallet(page);
   await installRpc(page, { decimals: 6 });
   await installAuth(page);
@@ -382,13 +378,7 @@ test("profile name and token precision preferences apply across pages", async ({
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect(page.getByText("Profile saved.")).toBeVisible();
   await page.getByLabel("Full token precision").check();
-  if (testInfo.project.name !== "desktop")
-    await page.getByRole("button", { name: "Open navigation" }).click();
-  await page
-    .getByRole("navigation", { name: "Workspace navigation" })
-    .filter({ visible: true })
-    .getByRole("link", { name: "Overview" })
-    .click();
+  await navigate(page, "Overview");
   await expect(
     page.getByRole("heading", { name: "Welcome back, Taylor" }),
   ).toBeVisible();
@@ -437,7 +427,7 @@ test("capture sign-in and workspace for visual review", async ({
     ["disputes", "/disputes", "Disputes"],
     ["jury", "/juror", "Jury"],
     ["transactions", "/transactions", "Transactions"],
-    ["settings", "/settings", "Settings"],
+    ["settings", "/settings", "Profile"],
   ] as const) {
     await page.goto(route);
     await expect(

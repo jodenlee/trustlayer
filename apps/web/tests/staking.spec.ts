@@ -46,9 +46,7 @@ async function review(page: Page, title: string) {
 }
 async function confirmed(page: Page, title: string) {
   const dialog = await review(page, title);
-  await expect(
-    dialog.getByRole("button", { name: "Confirmed", exact: true }),
-  ).toBeVisible();
+  await expect(dialog.getByTestId("tx-success")).toBeVisible();
   await dialog
     .getByRole("button", { name: "Close dialog", exact: true })
     .click();

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { navigate } from "./navigation";
 import {
   accountA,
   accountB,
@@ -232,13 +233,7 @@ test("signed-in wallet shows real project reads and empty history", async ({
     fullPage: true,
     scale: "css",
   });
-  if (await page.getByRole("button", { name: "Open navigation" }).isVisible())
-    await page.getByRole("button", { name: "Open navigation" }).click();
-  await page
-    .getByRole("navigation", { name: "Workspace navigation" })
-    .filter({ visible: true })
-    .getByRole("link", { name: "Transactions", exact: true })
-    .click();
+  await navigate(page, "Transactions");
   await expect(
     page.getByRole("heading", { name: "No transaction requests this session" }),
   ).toBeVisible();
@@ -248,13 +243,7 @@ test("signed-in wallet shows real project reads and empty history", async ({
       name: /No matching events in these blocks|No activity yet/,
     }),
   ).toBeVisible();
-  if (await page.getByRole("button", { name: "Open navigation" }).isVisible())
-    await page.getByRole("button", { name: "Open navigation" }).click();
-  await page
-    .getByRole("navigation", { name: "Workspace navigation" })
-    .filter({ visible: true })
-    .getByRole("link", { name: "Settings", exact: true })
-    .click();
+  await navigate(page, "Profile");
   // The treasury owner in protocol details can be the same fixture address;
   // assert the signed-in account where it is shown as the account.
   await expect(

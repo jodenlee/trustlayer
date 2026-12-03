@@ -2,7 +2,7 @@
 import { disputeLabel, projectLabel } from "@/lib/display-ids";
 import Link from "next/link";
 import { useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { ChevronRight, RefreshCw } from "lucide-react";
 import { useWalletCases } from "@/lib/blockchain/hooks/use-arbitration";
 import {
   caseActions,
@@ -18,7 +18,6 @@ import {
   Card,
   CardFooter,
   CardHeading,
-  DataTable,
   EmptyState,
   LoadingRow,
   PageHeading,
@@ -47,8 +46,11 @@ export function ChainDisputes({ jurorOnly = false }: { jurorOnly?: boolean }) {
   const items = data.cases.filter(
     (c) => !jurorOnly || caseRole(c.dispute, account!) === "Juror",
   );
-  const needsAction = (c: (typeof items)[number]) => {
-    const a = caseActions(c.dispute, account!, data.now, c.vote, c.claimable);
+  type Item = (typeof items)[number];
+  const actionsFor = (c: Item) =>
+    caseActions(c.dispute, account!, data.now, c.vote, c.claimable);
+  const needsAction = (c: Item) => {
+    const a = actionsFor(c);
     return a.respond || a.vote || a.finalize || a.claim;
   };
   const rows = items.filter((c) =>
@@ -58,89 +60,131 @@ export function ChainDisputes({ jurorOnly = false }: { jurorOnly?: boolean }) {
         ? needsAction(c)
         : caseStage(c.dispute, data.now) === filter,
   );
-  const table = (
-    <DataTable
-      caption={jurorOnly ? "Juror assignments" : "On-chain disputes"}
-      rows={rows}
-      rowKey={(c) => String(c.id)}
-      columns={[
-        {
-          title: "Case",
-          render: (c) => (
-            <div>
-              <Link className="row-title" href={`/disputes/${c.id}`}>
-                {disputeLabel(c.id)}
-              </Link>
-              <p className="row-subtitle">
-                {projectLabel(c.dispute.projectId)} · Milestone{" "}
-                {Number(c.dispute.milestoneIndex) + 1} · You:{" "}
-                {roleText[caseRole(c.dispute, account!)]}
+  const actionCount = items.filter(needsAction).length;
+  // This wallet's next step, from the same rules that gate the case actions.
+  const nextStep = (c: Item) => {
+    const a = actionsFor(c);
+    return a.respond
+      ? "Respond"
+      : a.vote
+        ? "Vote"
+        : a.claim
+          ? "Claim reward"
+          : a.finalize
+            ? "Finalize"
+            : undefined;
+  };
+  // The deadline that matters now, or the stored on-chain outcome.
+  const deadlineFor = (c: Item) => {
+    const d = c.dispute;
+    const stage = caseStage(d, data.now);
+    if (d.status === 2)
+      return {
+        label: "Outcome",
+        value: d.fallbackApplied ? "50/50 fallback" : VOTES[d.ruling],
+      };
+    if (stage === "Response window")
+      return {
+        label: "Response closes",
+        value: chainDate(d.responseDeadline),
+        left: timeUntil(d.responseDeadline, data.now),
+      };
+    if (stage === "Voting open")
+      return {
+        label: "Voting closes",
+        value: chainDate(d.votingDeadline),
+        left: timeUntil(d.votingDeadline, data.now),
+      };
+    return { label: "Voting closed", value: chainDate(d.votingDeadline) };
+  };
+  const list = (
+    <ul
+      className="dp-list"
+      aria-label={jurorOnly ? "Juror assignments" : "On-chain disputes"}
+    >
+      {rows.map((c) => {
+        const d = c.dispute;
+        const step = nextStep(c);
+        const deadline = deadlineFor(c);
+        return (
+          <li key={String(c.id)} className="dp-row">
+            <div className="dp-row-main">
+              <div className="dp-row-title">
+                <Link className="dp-row-link" href={`/disputes/${c.id}`}>
+                  {disputeLabel(c.id)}
+                </Link>
+                <StatusBadge status={caseStage(d, data.now)} />
+              </div>
+              <p className="dp-row-meta">
+                {projectLabel(d.projectId)} · Milestone{" "}
+                {Number(d.milestoneIndex) + 1} · You:{" "}
+                {roleText[caseRole(d, account!)]}
               </p>
             </div>
-          ),
-        },
-        {
-          title: "Stage",
-          render: (c) => (
-            <StatusBadge status={caseStage(c.dispute, data.now)} />
-          ),
-        },
-        {
-          title: "Amount",
-          render: (c) => (
-            <div>
-              <Money amount={c.dispute.milestoneAmount} />
-              {c.claimable > 0n && (
-                <p className="small text-muted">
-                  Reward to claim <Money amount={c.claimable} />
-                </p>
-              )}
-              {c.claimed && (
-                <p className="small text-muted">Your reward claimed</p>
+            <div className="dp-row-cell dp-cell-amount">
+              <span className="dp-row-label">
+                {d.status === 2 ? "Settled" : "Frozen"}
+              </span>
+              <span className="dp-row-amount">
+                <Money amount={d.milestoneAmount} />
+              </span>
+            </div>
+            <div className="dp-row-cell dp-cell-deadline">
+              <span className="dp-row-label">{deadline.label}</span>
+              <span className="dp-row-value">{deadline.value}</span>
+              {deadline.left && (
+                <span className="dp-row-left">{deadline.left}</span>
               )}
             </div>
-          ),
-        },
-        {
-          title: "Deadline / outcome",
-          render: (c) => {
-            const stage = caseStage(c.dispute, data.now);
-            return (
-              <span className="small text-muted">
-                {c.dispute.status === 2
-                  ? c.dispute.fallbackApplied
-                    ? "50/50 fallback"
-                    : VOTES[c.dispute.ruling]
-                  : stage === "Response window"
-                    ? `Response ${timeUntil(c.dispute.responseDeadline, data.now)}`
-                    : stage === "Voting open"
-                      ? `Voting ${timeUntil(c.dispute.votingDeadline, data.now)}`
-                      : `Voting closed ${chainDate(c.dispute.votingDeadline)}`}
-              </span>
-            );
-          },
-        },
-      ]}
-    />
+            <div className="dp-row-next">
+              {step ? (
+                <span className="dp-next">{step}</span>
+              ) : c.claimed ? (
+                <span className="dp-next-quiet">Your reward claimed</span>
+              ) : (
+                <span className="dp-next-quiet">Nothing to do</span>
+              )}
+              {c.claimable > 0n && (
+                <span className="dp-next-quiet">
+                  Reward to claim <Money amount={c.claimable} />
+                </span>
+              )}
+            </div>
+            <ChevronRight
+              size={18}
+              aria-hidden="true"
+              className="dp-row-chevron"
+            />
+          </li>
+        );
+      })}
+    </ul>
   );
   return (
     <>
       {!jurorOnly && (
         <PageHeading
           title="Disputes"
-          description="Cases on your projects and cases you’re assigned to as a juror."
+          description="Your cases and jury assignments."
         />
       )}
-      <Card label={jurorOnly ? "Your assignments" : "Disputes"}>
+      <Card
+        label={jurorOnly ? "Your assignments" : "Disputes"}
+        className="dp-panel"
+      >
         {jurorOnly && (
           <CardHeading
             title="Your assignments"
-            description="Cases you were selected to judge. Each one locks 100 mUSD of your stake until it is finalized."
+            description="Each assignment locks 100 mUSD of stake until it’s finalized."
           />
         )}
-        <div className={jurorOnly ? "toolbar mt-3" : "toolbar"}>
+        <div
+          className={
+            jurorOnly ? "dp-toolbar dp-toolbar-embedded" : "dp-toolbar"
+          }
+        >
           <div
-            className="segmented"
+            className="dp-filters"
             role="group"
             aria-label="Filter on-chain disputes"
           >
@@ -152,6 +196,11 @@ export function ChainDisputes({ jurorOnly = false }: { jurorOnly?: boolean }) {
                 onClick={() => setFilter(stage)}
               >
                 {stage}
+                {stage === "Needs action" && actionCount > 0 && (
+                  <span className="dp-filter-count" aria-hidden="true">
+                    {actionCount}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -193,7 +242,7 @@ export function ChainDisputes({ jurorOnly = false }: { jurorOnly?: boolean }) {
             }
           />
         ) : (
-          table
+          list
         )}
         {data.deployment.readable && (
           <CardFooter>

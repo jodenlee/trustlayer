@@ -16,9 +16,16 @@ import {
 import { deploymentScope, type AttemptDetails } from "@/lib/blockchain/session";
 import { describeError } from "@/lib/blockchain/errors";
 import type { ReceiptSummary } from "@/lib/blockchain/transactions";
-import { Button, Notice } from "./ui";
+import { Button, Disclosure, Notice } from "./ui";
 import { Dialog } from "./dialog";
-import { TransactionFeedback } from "./transaction-feedback";
+import { usePathname } from "next/navigation";
+import {
+  FAILED,
+  TransactionFeedback,
+  TransactionSuccess,
+  returnLabelFor,
+  successTitle,
+} from "./transaction-feedback";
 import { useUi } from "./providers";
 import { useBackendAuth } from "./auth-provider";
 
@@ -59,6 +66,10 @@ export function ReviewedActionProvider({ children }: { children: ReactNode }) {
   }>();
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  // Off-chain follow-up (file association, navigation) after confirmation.
+  const [syncing, setSyncing] = useState(false);
+  const [syncWarning, setSyncWarning] = useState("");
+  const pathname = usePathname();
   // A verified successful receipt is final for this request: say so at once,
   // while dependent reads refresh in the background (the next action stays
   // blocked until they finish, via tx.isBusy()).
@@ -97,8 +108,18 @@ export function ReviewedActionProvider({ children }: { children: ReactNode }) {
         setDone(true);
         toast(`${review.title} confirmed.`);
         if (review.confirmed && originalContext) {
-          await review.confirmed(receipt, originalContext);
-          if (review.closeAfterConfirmed !== false) setReview(undefined);
+          // Never resend on-chain to repair off-chain follow-up: report it.
+          setSyncing(true);
+          try {
+            await review.confirmed(receipt, originalContext);
+            if (review.closeAfterConfirmed !== false) setReview(undefined);
+          } catch (e) {
+            setSyncWarning(
+              `Confirmed on-chain, but finishing up failed: ${e instanceof Error ? e.message : "unknown error"}. Don’t repeat the transaction.`,
+            );
+          } finally {
+            setSyncing(false);
+          }
         }
       }
     } catch (e) {
@@ -107,6 +128,16 @@ export function ReviewedActionProvider({ children }: { children: ReactNode }) {
       flight.current = false;
     }
   }
+  // Actions with off-chain follow-up succeed only once it has finished.
+  const successNow = review?.confirmed ? done && !syncing : confirmedNow;
+  const stage: "review" | "pending" | "failed" =
+    tx.isBusy() || syncing
+      ? "pending"
+      : FAILED.includes(tx.state.phase) || (error && tx.state.phase !== "idle")
+        ? "failed"
+        : "review";
+  // Retrying is only safe when nothing reached the network.
+  const canRetry = stage === "failed" && !tx.state.hash;
   return (
     <ReviewContext.Provider
       value={{
@@ -116,6 +147,7 @@ export function ReviewedActionProvider({ children }: { children: ReactNode }) {
           tx.reset();
           setDone(false);
           setError("");
+          setSyncWarning("");
           if (deployment.ready)
             setReview({
               actor: deployment.address!.toLowerCase(),
@@ -139,39 +171,80 @@ export function ReviewedActionProvider({ children }: { children: ReactNode }) {
         title={review?.title ?? "Review transaction"}
         onClose={() => setReview(undefined)}
       >
-        <div className="stack-sm">
-          <div className="text-muted">{review?.content}</div>
-          <div ref={feedback} className="stack-sm">
-            <TransactionFeedback state={tx.state} />
-            {error && (
-              <p role="alert" className="form-error">
-                {error}
-              </p>
+        {successNow ? (
+          <TransactionSuccess
+            title={successTitle(review?.title ?? "")}
+            amount={review?.details?.amount}
+            hash={tx.state.hash}
+            warning={syncWarning || undefined}
+            returnLabel={returnLabelFor(pathname)}
+            onReturn={() => setReview(undefined)}
+          />
+        ) : (
+          <div className="stack">
+            {stage === "review" && (
+              <div className="review-body">{review?.content}</div>
+            )}
+            <div ref={feedback} className="stack-sm">
+              <TransactionFeedback state={tx.state} />
+              {syncing && (
+                <p role="status" className="small text-muted">
+                  Confirmed on-chain · finishing up…
+                </p>
+              )}
+              {error && (
+                <p role="alert" className="form-error">
+                  {error}
+                </p>
+              )}
+            </div>
+            {!same && stage === "review" && (
+              <Notice tone="warning">
+                <p>
+                  The wallet or network changed. Review again once verified.
+                </p>
+              </Notice>
+            )}
+            {stage === "review" && (
+              <Disclosure plain summary="Acting wallet">
+                <span className="mono break-all">{review?.actor}</span>
+              </Disclosure>
+            )}
+            {stage === "review" ? (
+              <div className="dialog-actions">
+                <Button variant="ghost" onClick={() => setReview(undefined)}>
+                  Cancel
+                </Button>
+                <Button
+                  disabled={!same || tx.isBusy()}
+                  onClick={() => void confirm()}
+                >
+                  Confirm in wallet
+                </Button>
+              </div>
+            ) : stage === "pending" ? (
+              <Button className="btn-block" disabled>
+                Request pending…
+              </Button>
+            ) : (
+              <div className="dialog-actions">
+                <Button variant="ghost" onClick={() => setReview(undefined)}>
+                  Close
+                </Button>
+                {canRetry && (
+                  <Button
+                    onClick={() => {
+                      tx.reset();
+                      setError("");
+                    }}
+                  >
+                    Try again
+                  </Button>
+                )}
+              </div>
             )}
           </div>
-          {!same && (
-            <Notice tone="warning">
-              <p>
-                The wallet or deployment changed or is being verified. Review
-                again after verification.
-              </p>
-            </Notice>
-          )}
-          <p className="small text-faint">
-            Acting wallet <span className="mono">{review?.actor}</span>
-          </p>
-          <Button
-            className="btn-block"
-            disabled={!same || tx.isBusy() || confirmedNow}
-            onClick={() => void confirm()}
-          >
-            {confirmedNow
-              ? "Confirmed"
-              : tx.isBusy()
-                ? "Request pending…"
-                : "Confirm in wallet"}
-          </Button>
-        </div>
+        )}
       </Dialog>
     </ReviewContext.Provider>
   );

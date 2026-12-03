@@ -4,7 +4,7 @@ import { SubmissionComposer } from "./submission-composer";
 import { disputeLabel, projectLabel } from "@/lib/display-ids";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, RefreshCw } from "lucide-react";
+import { ArrowLeft, Check, RefreshCw } from "lucide-react";
 import { useCaseDetail } from "@/lib/blockchain/hooks/use-arbitration";
 import {
   caseActions,
@@ -32,7 +32,6 @@ import {
   Notice,
   PageHeading,
   StatusBadge,
-  TimelineItem,
 } from "./ui";
 import { ReviewedAction } from "./reviewed-action";
 import { Money } from "./money";
@@ -51,6 +50,12 @@ const voteEffect = [
   "The full milestone amount is refunded to the client.",
   "Half goes to the freelancer (minus the service fee) and half to the client.",
 ];
+const voteHint = [
+  "",
+  "Milestone to the freelancer, minus the 1% fee",
+  "Full milestone refunded to the client",
+  "Half each; the fee applies to the freelancer half",
+];
 export function ChainDisputeDetail({ id }: { id: bigint }) {
   const read = useCaseDetail(id);
   const [attachment, setAttachment] = useState<{
@@ -68,9 +73,9 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
   if (!view)
     return (
       <>
-        <Link className="back-link" href="/disputes">
-          <ArrowLeft size={14} aria-hidden="true" />
-          Disputes
+        <Link className="back-button" href="/disputes">
+          <ArrowLeft size={16} aria-hidden="true" />
+          Back to disputes
         </Link>
         <PageHeading title={disputeLabel(id)} />
         <Card>
@@ -106,6 +111,7 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
     d.freelancerBps,
     view.feeBps,
   );
+  const votesCast = view.ballots.filter((ballot) => ballot !== 0).length;
   const details = {
     disputeId: id,
     projectId: d.projectId,
@@ -151,50 +157,119 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
     },
   }[stage];
 
+  // Arbitration stages, derived only from the stored deadlines, the latest
+  // chain time and the stored status. A deadline passing never settles the
+  // case: finalization is its own permissionless transaction.
+  const stageState = (index: number): "done" | "current" | "upcoming" => {
+    const current =
+      d.status === 2
+        ? 5
+        : stage === "Response window"
+          ? 1
+          : stage === "Voting open"
+            ? 2
+            : 3;
+    return index < current
+      ? "done"
+      : index === current
+        ? "current"
+        : "upcoming";
+  };
+  const stages = [
+    {
+      title: "Dispute opened",
+      when: chainDate(d.openedAt),
+      note: "Milestone funds frozen",
+    },
+    {
+      title: "Response period",
+      when: `Until ${chainDate(d.responseDeadline)}`,
+      note:
+        stage === "Response window"
+          ? timeUntil(d.responseDeadline, view.now)
+          : ZERO.test(d.responseHash)
+            ? "No response recorded"
+            : "Response recorded",
+    },
+    {
+      title: "Voting period",
+      when: `Until ${chainDate(d.votingDeadline)}`,
+      note:
+        stage === "Voting open"
+          ? timeUntil(d.votingDeadline, view.now)
+          : stage === "Response window"
+            ? "Opens at the response deadline"
+            : `${votesCast} of ${d.jurors.length} votes recorded`,
+    },
+    {
+      title: "Ready for finalization",
+      when: `After ${chainDate(d.votingDeadline)}`,
+      note:
+        d.status === 2
+          ? "Finalize transaction confirmed"
+          : "Anyone can submit the finalize transaction",
+    },
+    {
+      title: "Finalized",
+      when: d.status === 2 ? chainDate(d.finalizedAt) : "Not finalized yet",
+      note: d.status === 2 ? "Milestone settled once" : "Settles the milestone",
+    },
+  ];
+  const hasAction =
+    allowed.respond || allowed.vote || allowed.finalize || allowed.claim;
+
   return (
     <>
-      <Link className="back-link" href="/disputes">
-        <ArrowLeft size={14} aria-hidden="true" />
-        Disputes
+      <Link className="back-button" href="/disputes">
+        <ArrowLeft size={16} aria-hidden="true" />
+        Back to disputes
       </Link>
-      <PageHeading
-        eyebrow={
-          <>
-            <StatusBadge status={stage} />
-            <span className="chip">
-              {role === "Viewer"
-                ? "Viewing only"
-                : `You’re the ${role.toLowerCase()}`}
-            </span>
-          </>
-        }
-        title={disputeLabel(id)}
-        description={
-          <>
-            Milestone {Number(d.milestoneIndex) + 1} of{" "}
-            <Link className="text-link" href={`/projects/${d.projectId}`}>
-              {projectLabel(d.projectId)}
-            </Link>{" "}
-            · <Money amount={d.milestoneAmount} />{" "}
-            {d.status === 2 ? "settled" : "frozen"}
-          </>
-        }
-      />
+      <header className="panel dp-overview">
+        <div className="dp-overview-top">
+          <span className="dp-overview-role">
+            {role === "Viewer"
+              ? "Viewing only"
+              : `You’re the ${role.toLowerCase()}`}
+          </span>
+          <StatusBadge status={stage} />
+        </div>
+        <div className="dp-overview-body">
+          <div className="dp-overview-main">
+            <h1>{disputeLabel(id)}</h1>
+            <p className="dp-overview-sub">
+              Milestone {Number(d.milestoneIndex) + 1} of{" "}
+              <Link className="text-link" href={`/projects/${d.projectId}`}>
+                {projectLabel(d.projectId)}
+              </Link>
+            </p>
+          </div>
+          <dl className="dp-overview-amount">
+            <dt>{d.status === 2 ? "Settled milestone" : "Frozen in escrow"}</dt>
+            <dd>
+              <Money amount={d.milestoneAmount} />
+            </dd>
+          </dl>
+        </div>
+      </header>
       {!read.deployment.ready && (
         <p role="status" className="small text-muted mb-4">
           Rechecking the network. Showing the last verified case; actions are
           paused.
         </p>
       )}
-      <div className="grid-main">
+      <div className="grid-main dp-detail">
         <div className="stack">
           <section
-            className={`next-step ${d.status === 2 ? "neutral" : stage === "Ready to finalize" ? "warning" : ""}`}
+            className={`dp-hero ${d.status === 2 ? "dp-hero-final" : hasAction ? "dp-hero-action" : stage === "Ready to finalize" ? "dp-hero-warning" : ""}`}
             aria-label="Case status"
           >
-            <div className="flex items-start justify-between gap-3">
-              <span className="eyebrow-label">
-                {d.status === 2 ? "OUTCOME" : "CURRENT STAGE"}
+            <div className="dp-hero-top">
+              <span className="dp-eyebrow">
+                {d.status === 2
+                  ? "OUTCOME"
+                  : hasAction
+                    ? "YOUR NEXT STEP"
+                    : "CURRENT STAGE"}
               </span>
               <Button
                 variant="ghost"
@@ -206,42 +281,52 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
                 Refresh case
               </Button>
             </div>
-            <h2>{stageCopy.title}</h2>
-            <p>{stageCopy.text}</p>
+            <div className="dp-hero-copy">
+              <h2>{stageCopy.title}</h2>
+              <p>{stageCopy.text}</p>
+            </div>
             {d.status === 2 && (
-              <dl
-                className="breakdown"
-                data-testid="case-settlement"
-                aria-label="Settlement"
-              >
-                <div>
-                  <dt>Freelancer gross ({d.freelancerBps / 100}%)</dt>
-                  <dd>
-                    <Money amount={allocation.freelancerGross} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>Service fee (1% of freelancer gross)</dt>
-                  <dd>
-                    <Money amount={allocation.serviceFee} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>Client refund</dt>
-                  <dd>
-                    <Money amount={allocation.clientRefund} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>Freelancer net</dt>
-                  <dd>
-                    <Money amount={allocation.freelancerNet} />
-                  </dd>
-                </div>
-              </dl>
+              <>
+                {d.fallbackApplied && (
+                  <p className="dp-fallback">
+                    No two-vote majority was recorded, so the contract applied
+                    the 50/50 fallback.
+                  </p>
+                )}
+                <dl
+                  className="breakdown dp-settlement"
+                  data-testid="case-settlement"
+                  aria-label="Settlement"
+                >
+                  <div>
+                    <dt>Freelancer gross ({d.freelancerBps / 100}%)</dt>
+                    <dd>
+                      <Money amount={allocation.freelancerGross} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Service fee (1% of freelancer gross)</dt>
+                    <dd>
+                      <Money amount={allocation.serviceFee} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Client refund</dt>
+                    <dd>
+                      <Money amount={allocation.clientRefund} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Freelancer net</dt>
+                    <dd>
+                      <Money amount={allocation.freelancerNet} />
+                    </dd>
+                  </div>
+                </dl>
+              </>
             )}
             {allowed.respond && (
-              <div className="action-box" aria-label="Your response">
+              <div className="dp-action" aria-label="Your response">
                 <h3>Your response</h3>
                 <p className="small text-muted">
                   You can record one response before the deadline. Write your
@@ -268,7 +353,7 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
                     setAttachment(undefined);
                   }}
                 />
-                <div className="button-row">
+                <div className="button-row dp-action-submit">
                   <ReviewedAction
                     title="Record response"
                     closeAfterConfirmed={false}
@@ -323,27 +408,29 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
               </div>
             )}
             {role === "Juror" && d.status !== 2 && (
-              <div className="action-box" aria-label="Your vote">
+              <div className="dp-action" aria-label="Your vote">
                 <h3>Your recorded vote: {VOTES[view.vote]}</h3>
-                <div className="vote-options">
+                <div className="vote-options dp-votes">
                   {[1, 2, 3].map((vote) => (
-                    <ReviewedAction
-                      key={vote}
-                      variant="secondary"
-                      title={`Vote: ${VOTES[vote]}`}
-                      details={details}
-                      disabled={!allowed.vote || read.isFetching}
-                      submit={(context) =>
-                        executeCaseAction(context, "vote", id, vote)
-                      }
-                    >
-                      <p>
-                        <strong>{VOTES[vote]}.</strong> {voteEffect[vote]} Your
-                        vote is public and can’t be changed. Two matching votes
-                        decide the ruling; the case is finalized after voting
-                        closes.
-                      </p>
-                    </ReviewedAction>
+                    <div className="dp-vote-option" key={vote}>
+                      <ReviewedAction
+                        variant="secondary"
+                        title={`Vote: ${VOTES[vote]}`}
+                        details={details}
+                        disabled={!allowed.vote || read.isFetching}
+                        submit={(context) =>
+                          executeCaseAction(context, "vote", id, vote)
+                        }
+                      >
+                        <p>
+                          <strong>{VOTES[vote]}.</strong> {voteEffect[vote]}{" "}
+                          Your vote is public and can’t be changed. Two matching
+                          votes decide the ruling; the case is finalized after
+                          voting closes.
+                        </p>
+                      </ReviewedAction>
+                      <span className="dp-vote-effect">{voteHint[vote]}</span>
+                    </div>
                   ))}
                 </div>
                 <p className="small text-muted">
@@ -358,7 +445,7 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
               </div>
             )}
             {allowed.finalize && (
-              <div className="button-row">
+              <div className="button-row dp-action-submit">
                 <ReviewedAction
                   title="Finalize dispute"
                   details={details}
@@ -383,7 +470,7 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
               </p>
             )}
             {role === "Juror" && d.status === 2 && (
-              <div className="action-box" aria-label="Juror reward">
+              <div className="dp-action" aria-label="Juror reward">
                 <h3>
                   Claimable reward: <Money amount={view.claimable} />
                 </h3>
@@ -393,7 +480,7 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
                     : "Every assigned juror, including those who didn’t vote, can claim 4 mUSD once."}
                 </p>
                 {allowed.claim && (
-                  <div className="button-row">
+                  <div className="button-row dp-action-submit">
                     <ReviewedAction
                       title="Claim 4 mUSD reward"
                       details={{ ...details, amount: view.claimable }}
@@ -419,27 +506,85 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
               </p>
             )}
           </section>
-          <Card label="Evidence">
+          <Card label="Arbitration timeline" className="dp-timeline-panel">
             <CardHeading
-              title="Evidence"
-              description="The dispute reason and response are committed on-chain by fingerprint. All content stays private to the parties and assigned jurors."
+              title="Arbitration timeline"
+              description="Deadlines use blockchain time (UTC)."
             />
             <CardBody>
-              <div className="address-line">
-                <span className="label">Opening evidence</span>
-                <Hash value={d.evidenceHash} />
-              </div>
-              <div className="address-line">
-                <span className="label">Response</span>
-                {ZERO.test(d.responseHash) ? (
-                  <span className="small text-muted">No response recorded</span>
-                ) : (
-                  <Hash value={d.responseHash} />
-                )}
-              </div>
-              {caseFiles && <div className="mt-3">{caseFiles}</div>}
+              <dl className="dp-facts">
+                <div>
+                  <dt>
+                    {d.status === 2 ? "Settled milestone" : "Frozen milestone"}
+                  </dt>
+                  <dd className="dp-fact-amount">
+                    <Money amount={d.milestoneAmount} />
+                  </dd>
+                </div>
+                <div>
+                  <dt>Response deadline</dt>
+                  <dd>{chainDate(d.responseDeadline)}</dd>
+                </div>
+                <div>
+                  <dt>Voting deadline</dt>
+                  <dd>{chainDate(d.votingDeadline)}</dd>
+                </div>
+                <div>
+                  <dt>Votes recorded</dt>
+                  <dd>
+                    {votesCast} of {d.jurors.length}
+                  </dd>
+                </div>
+              </dl>
+              <ol className="dp-stages">
+                {stages.map((s, index) => {
+                  const state = stageState(index);
+                  return (
+                    <li
+                      key={s.title}
+                      className={`dp-stage dp-stage-${state}`}
+                      aria-current={state === "current" ? "step" : undefined}
+                    >
+                      <span className="dp-stage-dot" aria-hidden="true">
+                        {state === "done" && (
+                          <Check size={11} strokeWidth={3} />
+                        )}
+                      </span>
+                      <div className="dp-stage-text">
+                        <h3>
+                          {s.title}
+                          {state === "current" && (
+                            <span className="sr-only"> (current)</span>
+                          )}
+                        </h3>
+                        <p className="dp-stage-when">{s.when}</p>
+                        <p className="dp-stage-note">{s.note}</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+              <p className="dp-timeline-foot small text-faint">
+                Latest chain time {chainDate(view.now)}. Reaching a deadline
+                only opens the next step; nothing is paid until the finalize
+                transaction is confirmed.
+              </p>
+            </CardBody>
+          </Card>
+          <Card label="Evidence">
+            <CardHeading
+              title="Case record"
+              description="Dispute reason, response and additional evidence in the order they were submitted. Private to the parties and assigned jurors."
+            />
+            <CardBody className="dp-record">
+              {caseFiles ?? (
+                <p className="small text-muted">
+                  Only the parties and the assigned jurors can read case
+                  submissions.
+                </p>
+              )}
               {evidenceOpen && (
-                <div className="mt-3 action-box" aria-label="Add evidence">
+                <div className="dp-action dp-add" aria-label="Add evidence">
                   <h3>Add evidence</h3>
                   <SubmissionComposer
                     key={`${deploymentScope(manifest)}:${account}:evidence:${id}`}
@@ -461,75 +606,59 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
                   />
                 </div>
               )}
-              <p className="small text-faint mt-3">
+              <p className="small text-faint">
                 Parties can add written evidence and files until the response
                 deadline. Additional evidence is kept off-chain, can’t be edited
                 and stays readable by the parties and assigned jurors after the
                 case closes.
               </p>
+              <Disclosure plain summary="On-chain fingerprints">
+                <div className="address-line">
+                  <span className="label">Opening evidence</span>
+                  <Hash value={d.evidenceHash} />
+                </div>
+                <div className="address-line">
+                  <span className="label">Response</span>
+                  {ZERO.test(d.responseHash) ? (
+                    <span className="small text-muted">
+                      No response recorded
+                    </span>
+                  ) : (
+                    <Hash value={d.responseHash} />
+                  )}
+                </div>
+              </Disclosure>
             </CardBody>
           </Card>
+        </div>
+        <aside className="stack dp-aside" aria-label="Case summary">
           <Card label="Jurors">
             <CardHeading
               title="Jurors"
-              description="Three jurors assigned by deterministic rotation. Votes are public."
+              description={`Votes are public · ${votesCast} of ${d.jurors.length} recorded`}
             />
             <CardBody className="pt-1!">
-              {d.jurors.map((juror, index) => (
-                <div className="address-line" key={juror}>
-                  <span className="label">
-                    {VOTES[view.ballots[index]]}
-                    {juror.toLowerCase() === account.toLowerCase() && " (you)"}
-                  </span>
-                  <Hash value={juror} label="Copy juror address" />
-                </div>
-              ))}
-            </CardBody>
-          </Card>
-          <ChainHistory projectIds={[d.projectId]} detail disputeIds={[id]} />
-        </div>
-        <aside className="stack" aria-label="Case summary">
-          <Card label="Timeline">
-            <CardHeading title="Timeline" />
-            <CardBody>
-              <ol className="steps">
-                <TimelineItem
-                  title="Dispute opened"
-                  detail={chainDate(d.openedAt)}
-                  state="done"
-                />
-                <TimelineItem
-                  title="Response deadline (12 hours)"
-                  detail={chainDate(d.responseDeadline)}
-                  state={stage === "Response window" ? "current" : "done"}
-                />
-                <TimelineItem
-                  title="Voting deadline (24 hours)"
-                  detail={chainDate(d.votingDeadline)}
-                  state={
-                    stage === "Voting open"
-                      ? "current"
-                      : d.status === 2 || stage === "Ready to finalize"
-                        ? "done"
-                        : "upcoming"
-                  }
-                />
-                <TimelineItem
-                  title="Finalized"
-                  detail={
-                    d.status === 2
-                      ? chainDate(d.finalizedAt)
-                      : "Strictly after voting closes"
-                  }
-                  state={
-                    d.status === 2
-                      ? "done"
-                      : stage === "Ready to finalize"
-                        ? "current"
-                        : "upcoming"
-                  }
-                />
-              </ol>
+              <ul className="dp-jurors">
+                {d.jurors.map((juror, index) => {
+                  const you = juror.toLowerCase() === account.toLowerCase();
+                  return (
+                    <li className="dp-juror" key={juror}>
+                      <span className="dp-juror-head">
+                        <span className="dp-juror-name">
+                          Juror {index + 1}
+                          {you && " (you)"}
+                        </span>
+                        <span
+                          className={`dp-ballot ${view.ballots[index] ? "dp-ballot-cast" : ""}`}
+                        >
+                          {VOTES[view.ballots[index]]}
+                        </span>
+                      </span>
+                      <Hash value={juror} label="Copy juror address" />
+                    </li>
+                  );
+                })}
+              </ul>
             </CardBody>
           </Card>
           <Card label="Parties">
@@ -596,6 +725,9 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
             </Notice>
           </Disclosure>
         </aside>
+      </div>
+      <div className="dp-activity">
+        <ChainHistory projectIds={[d.projectId]} detail disputeIds={[id]} />
       </div>
     </>
   );

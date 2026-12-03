@@ -1,0 +1,588 @@
+/* project-detail page styles (UI 2.0 phase 2). Uses the tokens in globals.css. */
+
+/* ---------- Overview card: identity, status and money at a glance ---------- */
+.pd-overview {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+}
+.pd-overview-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.pd-overview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text-3);
+}
+.pd-overview-meta > span + span::before {
+  content: "·";
+  margin: 0 8px;
+  color: var(--text-3);
+}
+.pd-role {
+  color: var(--text-2);
+}
+.pd-overview h1 {
+  overflow-wrap: anywhere;
+}
+.pd-overview-description {
+  max-width: 72ch;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.pd-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+.pd-metrics > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 var(--space-5);
+}
+.pd-metrics > div:first-child {
+  padding-left: 0;
+}
+.pd-metrics > div:last-child {
+  padding-right: 0;
+}
+.pd-metrics > div + div {
+  border-left: 1px solid var(--border);
+}
+.pd-metrics dt {
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--text-3);
+}
+.pd-metrics dd {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.pd-metrics .money {
+  white-space: normal;
+}
+.pd-metrics-progress dd {
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.pd-segments {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  max-width: 240px;
+}
+.pd-segment {
+  flex: 1;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+}
+.pd-segment--settled {
+  background: var(--brand);
+}
+.pd-segment--current {
+  background: color-mix(in srgb, var(--brand) 38%, transparent);
+}
+.pd-segment--disputed {
+  background: var(--danger);
+}
+
+/* ---------- Next step: the primary element of the page ---------- */
+.pd-next {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+}
+.pd-next--action {
+  border-left: 3px solid var(--brand);
+  background: var(--surface);
+}
+.pd-next--status {
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.pd-next--warning {
+  background: var(--warning-soft);
+}
+.pd-next-eyebrow {
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.pd-next--action .pd-next-eyebrow {
+  color: var(--brand);
+}
+.pd-next--warning .pd-next-eyebrow {
+  color: var(--warning);
+}
+.pd-next h2 {
+  font-size: 21px;
+  line-height: 1.3;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.pd-next > p {
+  max-width: 64ch;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.pd-next-note {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.pd-next-actions {
+  margin-top: 4px;
+}
+.pd-next-actions .btn {
+  min-width: 160px;
+}
+.pd-next .pd-next-figures {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pd-next .pd-next-figures > div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.7);
+}
+.pd-next .pd-next-figures dt {
+  font-size: 12px;
+}
+.pd-next .pd-next-figures dd {
+  text-align: left;
+  font-weight: 600;
+}
+.pd-next .pd-next-figures .money {
+  white-space: normal;
+}
+.pd-deadline {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.75);
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--text-2);
+}
+.pd-next--status .pd-deadline {
+  background: var(--surface-3);
+}
+.pd-chip-done {
+  border-color: transparent;
+  background: var(--success-soft);
+  color: var(--success);
+  font-weight: 550;
+}
+
+/* ---------- Milestone progress track ---------- */
+.pd-track {
+  display: grid;
+  padding: 20px 24px 24px;
+}
+.pd-ms {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  column-gap: var(--space-4);
+  padding-bottom: 28px;
+  min-width: 0;
+  scroll-margin-top: 80px;
+}
+.pd-ms:last-child {
+  padding-bottom: 0;
+}
+/* Connector between steps; filled once a milestone is settled. */
+.pd-ms::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 38px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.pd-ms:last-child::before {
+  display: none;
+}
+.pd-ms--settled::before {
+  background: var(--brand);
+}
+.pd-ms-node {
+  position: relative;
+  z-index: 1;
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-3);
+}
+.pd-ms--settled .pd-ms-node {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+.pd-ms--current .pd-ms-node {
+  border-color: var(--brand);
+  color: var(--brand);
+  box-shadow: 0 0 0 4px var(--brand-soft);
+}
+.pd-ms--disputed .pd-ms-node {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.pd-ms-head {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  padding-top: 4px;
+}
+.pd-ms-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 14px;
+}
+.pd-ms-title h3 {
+  min-width: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.pd-ms--upcoming .pd-ms-title h3 {
+  color: var(--text-2);
+}
+.pd-ms-amount {
+  font-size: 15px;
+  font-weight: 600;
+}
+.pd-ms-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.pd-ms-deadline {
+  font-weight: 550;
+  color: var(--warning);
+}
+.pd-ms-body {
+  grid-column: 2;
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin-top: var(--space-3);
+}
+.pd-ms--current .pd-ms-body {
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+/* Work on the current milestone: one tinted area, no nested borders. */
+.pd-task {
+  display: grid;
+  gap: var(--space-4);
+  padding: 18px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.pd-task-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.pd-part {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.pd-part-label,
+.pd-ms .files > div:first-child > h3 {
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.pd-task-actions .btn {
+  min-width: 160px;
+}
+
+/* Payment information stays visibly separate from the delivered content. */
+.pd-pay {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.pd-pay .breakdown {
+  gap: 6px;
+  font-size: 13.5px;
+}
+.pd-pay .breakdown > div {
+  flex-wrap: wrap;
+}
+.pd-pay .breakdown > div:last-child {
+  padding-top: 8px;
+  border-top-style: solid;
+  border-top-color: var(--border);
+  font-size: 15px;
+  color: var(--brand-ink);
+}
+
+/* Existing file / submission components, restyled as compact cards here. */
+.pd-ms .files {
+  gap: 8px;
+}
+.pd-ms .file-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 2px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.pd-task .file-row {
+  background: var(--surface);
+}
+.pd-ms .file-row > * {
+  grid-column: 1;
+  min-width: 0;
+}
+.pd-ms .file-row > .button-row {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.pd-ms .file-row > .disclosure {
+  grid-column: 1 / -1;
+}
+.pd-ms .submission {
+  gap: 10px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+.pd-task .submission {
+  background: var(--surface);
+}
+.pd-ms .submission .attached {
+  gap: 6px;
+}
+.pd-ms .submission .attached li {
+  padding: 6px 6px 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.pd-ms .submission .attached li .btn {
+  margin-left: auto;
+}
+.pd-ms .composer-part {
+  border: 0;
+  background: var(--surface);
+}
+
+/* Dispute opening: a secondary path, not another card. */
+.pd-ms-dispute {
+  min-width: 0;
+}
+.pd-ms .pd-dispute {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+.pd-ms .pd-dispute > summary {
+  flex-wrap: wrap;
+  padding: 12px 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.pd-ms .pd-dispute > summary:hover {
+  color: var(--danger);
+}
+.pd-ms .pd-dispute > .disclosure-body {
+  padding: 4px 0 0;
+}
+.pd-dispute-link {
+  font-weight: 550;
+}
+
+/* ---------- Sidebar: agreement and people are secondary ---------- */
+.pd-aside {
+  align-self: start;
+}
+/*
+ * Desktop: the summary column follows the page like the New Project summary.
+ * It is capped to the viewport and scrolls on its own when expanded
+ * disclosures make it taller, so every control stays reachable. A small
+ * padding/negative-margin pair keeps panel borders and focus rings from
+ * being clipped by the scroll container.
+ */
+@media (min-width: 1024px) {
+  .pd-aside {
+    position: sticky;
+    /* 20px + 4px padding = content starts 24px from the viewport top. */
+    top: 20px;
+    max-height: calc(100dvh - 40px);
+    margin: -4px -6px;
+    padding: 4px 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
+.pd-aside-label {
+  margin: 20px 0 2px;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.pd-person .hash {
+  min-width: 0;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 720px) {
+  .pd-overview {
+    margin-bottom: var(--space-4);
+    padding: 18px;
+  }
+  .pd-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-top: var(--space-3);
+  }
+  .pd-metrics > div {
+    padding: 0 var(--space-4);
+  }
+  .pd-metrics dd {
+    font-size: 18px;
+  }
+  .pd-metrics > div.pd-metrics-progress {
+    grid-column: 1 / -1;
+    margin-top: var(--space-3);
+    padding: var(--space-3) 0 0;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+  .pd-segments {
+    max-width: none;
+  }
+  .pd-next {
+    padding: 18px;
+  }
+  .pd-next h2 {
+    font-size: 19px;
+  }
+  .pd-next .pd-next-figures {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .pd-next .pd-next-figures > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .pd-next .pd-next-figures dd {
+    text-align: right;
+  }
+  .pd-next-actions .btn,
+  .pd-task-actions .btn {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .pd-track {
+    padding: 16px 18px 18px;
+  }
+  .pd-ms {
+    grid-template-columns: 26px minmax(0, 1fr);
+    column-gap: var(--space-3);
+    padding-bottom: 22px;
+  }
+  /* Content spans the full width on phones; the connector is dropped. */
+  .pd-ms::before {
+    display: none;
+  }
+  .pd-ms-node {
+    width: 26px;
+    height: 26px;
+    font-size: 12px;
+  }
+  .pd-ms-head {
+    padding-top: 2px;
+  }
+  .pd-ms-body {
+    grid-column: 1 / -1;
+  }
+  .pd-task {
+    padding: 14px;
+  }
+  .pd-pay {
+    padding: 14px;
+  }
+  .pd-ms .file-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pd-ms .file-row > .button-row {
+    grid-column: 1;
+    grid-row: auto;
+    justify-content: flex-start;
+    margin-top: 6px;
+  }
+}

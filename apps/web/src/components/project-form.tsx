@@ -1,22 +1,27 @@
 "use client";
 import { projectLabel } from "@/lib/display-ids";
 import { networkLabel } from "@/lib/blockchain/network";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { ArrowLeft, Check, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { parseMUSD, formatMUSD } from "@/lib/format";
+import { parseMUSD, formatMUSD, dateLabel } from "@/lib/format";
 import {
   Button,
-  Card,
-  CardBody,
-  CardFooter,
-  CardHeading,
   Field,
+  Hash,
   Input,
   KeyValue,
   Notice,
   PageHeading,
+  Spinner,
 } from "./ui";
+import { Money } from "./money";
 import { Dialog } from "./dialog";
 import { useRouter } from "next/navigation";
 import { useVerifiedDeployment } from "@/lib/blockchain/hooks/use-protocol";
@@ -31,7 +36,10 @@ import {
 import { deploymentScope } from "@/lib/blockchain/session";
 import { useWorkflowSession } from "./workflow-provider";
 import { useUi } from "./providers";
-import { TransactionFeedback } from "./transaction-feedback";
+import {
+  TransactionFeedback,
+  TransactionSuccess,
+} from "./transaction-feedback";
 import { describeError, IntegrationError } from "@/lib/blockchain/errors";
 import { useBackendAuth } from "./auth-provider";
 import { syncConfirmedProject } from "@/lib/metadata-client";
@@ -74,6 +82,15 @@ export function ProjectForm() {
   const creatingRef = useRef(false);
   const dialogFeedback = useRef<HTMLDivElement>(null);
   const [creationConfirmed, setCreationConfirmed] = useState(false);
+  /** The confirmed creation, read from its canonical receipt. */
+  const [created, setCreated] = useState<{
+    id: bigint;
+    hash: `0x${string}`;
+    title: string;
+    total: bigint;
+    metadataFailed: boolean;
+  }>();
+  const focusMilestone = useRef<number | null>(null);
   const [reviewedDraft, setReviewedDraft] = useState<{
     draft: ProjectDraft;
     prepared: ReturnType<typeof validateProjectDraft>;
@@ -100,6 +117,24 @@ export function ProjectForm() {
       current.map((m, i) => (i === index ? { ...m, [key]: value } : m)),
     );
   }
+  function addMilestone() {
+    if (milestones.length >= 5) return;
+    focusMilestone.current = milestones.length;
+    setMilestones((current) =>
+      current.length >= 5 ? current : [...current, blankMilestone()],
+    );
+  }
+  function removeMilestone(index: number) {
+    focusMilestone.current = null;
+    setMilestones((current) => current.filter((_, j) => j !== index));
+  }
+  // Move focus to a newly added milestone so it can be filled in straight away.
+  useEffect(() => {
+    const index = focusMilestone.current;
+    if (index === null) return;
+    focusMilestone.current = null;
+    document.getElementById(`milestone-${index}-title`)?.focus();
+  }, [milestones.length]);
   // An unresolved creation from this form: reopen it instead of a new draft.
   const pendingCreation =
     tx.state.phase === "unconfirmed" && !!tx.state.hash && !!reviewedDraft;
@@ -195,8 +230,21 @@ export function ProjectForm() {
           : `${projectLabel(id)} created on-chain. Metadata not synchronized; retry in Project metadata. Do not create another project.`
         : `${projectLabel(id)} created. Funding is a separate step.`,
     );
+    // Show the outcome inside the review dialog; the person opens the new
+    // project themselves. Nothing here can send another transaction.
+    setCreated({
+      id,
+      hash: transactionHash,
+      title: draft.title.trim(),
+      total: prepared.total,
+      metadataFailed: !!auth.session && !synchronized,
+    });
+    setReview(true);
+  }
+  function viewCreatedProject() {
+    if (!created) return;
     setReview(false);
-    router.push(`/projects/${id}`);
+    router.push(`/projects/${created.id}`);
   }
   /**
    * Re-check an unresolved creation by its original hash. Success completes
@@ -344,115 +392,192 @@ export function ProjectForm() {
       setSynchronizing(false);
     }
   }
+  const reviewTitle = reviewedDraft?.draft.title ?? title;
+  const reviewDescription = reviewedDraft?.draft.description ?? description;
+  const reviewTotal = reviewedDraft?.prepared.total ?? total;
+  const reviewCount =
+    reviewedDraft?.draft.milestones.length ?? milestones.length;
+  const phase = tx.state.phase;
+  const signed =
+    creationConfirmed ||
+    phase === "submitted" ||
+    phase === "confirming" ||
+    phase === "confirmed";
+  const showSteps =
+    !created && (creating || creationConfirmed || synchronizing);
+  const steps: { label: string; state: "done" | "current" | "upcoming" }[] = [
+    {
+      label: "Approve in your wallet",
+      state: signed
+        ? "done"
+        : phase === "validating" || phase === "awaiting-signature"
+          ? "current"
+          : "upcoming",
+    },
+    {
+      label: creationConfirmed ? "Recorded on-chain" : "Record on-chain",
+      state: creationConfirmed
+        ? "done"
+        : phase === "submitted" || phase === "confirming"
+          ? "current"
+          : "upcoming",
+    },
+    ...(auth.session
+      ? [
+          {
+            label: synchronizing
+              ? "Saving project details…"
+              : "Save project details",
+            state: synchronizing ? ("current" as const) : ("upcoming" as const),
+          },
+        ]
+      : []),
+  ];
   return (
     <>
-      <Link href="/projects" className="back-link">
-        <ArrowLeft size={14} aria-hidden="true" />
-        Projects
+      <Link href="/projects" className="back-button">
+        <ArrowLeft size={16} aria-hidden="true" />
+        Back to projects
       </Link>
       <PageHeading
         title="New project"
-        description="Describe the work, choose the freelancer and set milestones. You’ll fund escrow after the project is created."
+        description="Describe the work, name the freelancer and split payment into milestones. You’ll fund escrow after it’s created."
       />
-      {!review && (
-        <div className="mb-4">
-          <TransactionFeedback state={tx.state} />
-        </div>
+      {created && !review ? (
+        <Notice tone="success" title={`${projectLabel(created.id)} created`}>
+          <p>
+            {created.metadataFailed
+              ? "Its details weren’t saved yet. Retry from the project page; do not create another project."
+              : "Fund escrow from the project page to get started."}
+          </p>
+          <div className="mt-2">
+            <Button size="sm" onClick={viewCreatedProject}>
+              View project
+            </Button>
+          </div>
+        </Notice>
+      ) : (
+        !review && (
+          <div className="mb-4">
+            <TransactionFeedback state={tx.state} />
+          </div>
+        )
       )}
-      <form noValidate onSubmit={(event) => void onSubmit(event)}>
-        <div className="grid-main">
-          <div className="stack">
-            <Card label="Project">
-              <CardHeading title="Project" />
-              <CardBody className="form-stack">
-                <Field id="project-title" label="Project name">
-                  <Input
-                    id="project-title"
-                    maxLength={100}
-                    placeholder="e.g. Brand & website refresh"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    required
-                  />
-                </Field>
-                <Field
+      <form
+        noValidate
+        className="pc-layout"
+        onSubmit={(event) => void onSubmit(event)}
+      >
+        <div className="pc-main">
+          <section className="panel pc-section" aria-labelledby="pc-info">
+            <SectionHead
+              step={1}
+              id="pc-info"
+              title="Project information"
+              description="A clear name and scope help you both agree on what’s delivered."
+            />
+            <div className="form-stack">
+              <Field id="project-title" label="Project name">
+                <Input
+                  id="project-title"
+                  maxLength={100}
+                  placeholder="e.g. Brand & website refresh"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  required
+                />
+              </Field>
+              <Field
+                id="scope"
+                label="Scope of work"
+                hint="What will be delivered and how it will be reviewed. Don’t include confidential material."
+              >
+                <textarea
                   id="scope"
-                  label="Scope of work"
-                  hint="What will be delivered and how it will be reviewed. Don’t include confidential material."
-                >
-                  <textarea
-                    id="scope"
-                    className="textarea"
-                    aria-describedby="scope-hint"
-                    maxLength={2000}
-                    placeholder="What will be delivered, and how will it be reviewed?"
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    required
-                  />
-                </Field>
-                <Field
-                  id="freelancer"
-                  label="Freelancer wallet address"
-                  hint="Ask the freelancer for their wallet address. Only that wallet can accept the project."
-                >
-                  <Input
-                    id="freelancer"
-                    aria-describedby="freelancer-hint"
-                    spellCheck={false}
-                    autoComplete="off"
-                    placeholder="0x…"
-                    value={freelancer}
-                    onChange={(e) => setFreelancer(e.target.value.trim())}
-                    required
-                  />
-                </Field>
-              </CardBody>
-            </Card>
-            <Card label="Milestones">
-              <CardHeading
-                title="Milestones"
-                description="One to five milestones, delivered and paid in order. Due dates are in UTC."
+                  className="textarea"
+                  aria-describedby="scope-hint"
+                  maxLength={2000}
+                  placeholder="What will be delivered, and how will it be reviewed?"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  required
+                />
+              </Field>
+            </div>
+          </section>
+          <section className="panel pc-section" aria-labelledby="pc-freelancer">
+            <SectionHead
+              step={2}
+              id="pc-freelancer"
+              title="Freelancer"
+              description="Who will do the work and receive the payouts."
+            />
+            <Field
+              id="freelancer"
+              label="Freelancer wallet address"
+              hint="Ask the freelancer for their wallet address. Only that wallet can accept the project."
+            >
+              <Input
+                id="freelancer"
+                className="pc-address"
+                aria-describedby="freelancer-hint"
+                spellCheck={false}
+                autoComplete="off"
+                placeholder="0x…"
+                value={freelancer}
+                onChange={(e) => setFreelancer(e.target.value.trim())}
+                required
               />
-              <ol className="milestones mt-3">
-                {milestones.map((m, i) => (
-                  <li key={i} className="milestone">
-                    <span className="milestone-number" aria-hidden="true">
-                      {i + 1}
-                    </span>
-                    <div className="form-stack min-w-0">
-                      <div className="flex items-end gap-2">
-                        <div className="flex-1 min-w-0">
-                          <Field
-                            id={`milestone-${i}-title`}
-                            label="Deliverable"
-                          >
-                            <Input
-                              id={`milestone-${i}-title`}
-                              placeholder="e.g. Discovery & direction"
-                              value={m.title}
-                              maxLength={120}
-                              onChange={(e) =>
-                                update(i, "title", e.target.value)
-                              }
-                            />
-                          </Field>
-                        </div>
-                        {milestones.length > 1 && (
-                          <Button
-                            variant="ghost"
-                            className="icon-button"
-                            aria-label={`Remove milestone ${i + 1}`}
-                            onClick={() =>
-                              setMilestones((current) =>
-                                current.filter((_, j) => j !== i),
-                              )
-                            }
-                          >
-                            <Trash2 size={15} />
-                          </Button>
-                        )}
-                      </div>
+            </Field>
+          </section>
+          <section className="panel pc-section" aria-labelledby="pc-milestones">
+            <SectionHead
+              step={3}
+              id="pc-milestones"
+              title="Milestones"
+              description="Up to five, paid in order. Due dates are in UTC and each must be later than the one before; the first must be more than 7 days away."
+              aside={
+                <div className="pc-running-total">
+                  <span>Total</span>
+                  <Money amount={total} />
+                </div>
+              }
+            />
+            <ol className="pc-milestones">
+              {milestones.map((m, i) => {
+                const amount = parseMUSD(m.amount);
+                const orderHint = dueOrderHint(milestones, i);
+                return (
+                  <li key={i} className="pc-milestone">
+                    <div className="pc-milestone-head">
+                      <span className="pc-milestone-num" aria-hidden="true">
+                        {i + 1}
+                      </span>
+                      <h3>Milestone {i + 1}</h3>
+                      <span className="pc-milestone-amount">
+                        {amount !== null ? <Money amount={amount} /> : null}
+                      </span>
+                      {milestones.length > 1 && (
+                        <Button
+                          variant="ghost"
+                          className="icon-button pc-remove"
+                          aria-label={`Remove milestone ${i + 1}`}
+                          onClick={() => removeMilestone(i)}
+                        >
+                          <Trash2 size={15} />
+                        </Button>
+                      )}
+                    </div>
+                    <div className="form-stack">
+                      <Field id={`milestone-${i}-title`} label="Deliverable">
+                        <Input
+                          id={`milestone-${i}-title`}
+                          placeholder="e.g. Discovery & direction"
+                          value={m.title}
+                          maxLength={120}
+                          onChange={(e) => update(i, "title", e.target.value)}
+                        />
+                      </Field>
                       <div className="field-grid">
                         <Field
                           id={`milestone-${i}-amount`}
@@ -472,9 +597,20 @@ export function ProjectForm() {
                           <Input
                             id={`milestone-${i}-due`}
                             type="date"
+                            aria-describedby={
+                              orderHint ? `milestone-${i}-order` : undefined
+                            }
                             value={m.due}
                             onChange={(e) => update(i, "due", e.target.value)}
                           />
+                          {orderHint && (
+                            <p
+                              id={`milestone-${i}-order`}
+                              className="pc-order-hint"
+                            >
+                              {orderHint}
+                            </p>
+                          )}
                         </Field>
                       </div>
                       <Field
@@ -482,7 +618,7 @@ export function ProjectForm() {
                         label="Milestone description (optional)"
                       >
                         <textarea
-                          className="textarea"
+                          className="textarea pc-short-textarea"
                           id={`milestone-${i}-description`}
                           maxLength={4000}
                           rows={2}
@@ -494,178 +630,322 @@ export function ProjectForm() {
                       </Field>
                     </div>
                   </li>
-                ))}
-              </ol>
-              <CardFooter>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={milestones.length >= 5}
-                  onClick={() =>
-                    setMilestones((current) => [...current, blankMilestone()])
-                  }
-                >
-                  <Plus size={14} aria-hidden="true" />
-                  Add milestone {milestones.length >= 5 && "(limit reached)"}
-                </Button>
-              </CardFooter>
-            </Card>
-          </div>
-          <aside className="sticky-side">
-            <Card label="Summary">
-              <CardHeading title="Summary" />
-              <CardBody className="stack-sm">
-                <KeyValue
-                  items={[
-                    { label: "Payment token", value: "MockUSD (mUSD)" },
-                    { label: "Milestones", value: `${milestones.length} of 5` },
-                    { label: "Service fee", value: "1% of each payout" },
-                    { label: "Review window", value: "72 hours" },
-                  ]}
-                />
-                <div className="figures figures-1">
-                  <div>
-                    <dt>Project budget</dt>
-                    <dd className="money">
-                      {formatMUSD(total)} <span className="currency">mUSD</span>
-                    </dd>
-                  </div>
-                </div>
-                <p className="small text-muted">
-                  You fund the full budget into escrow. The service fee is taken
-                  from the freelancer’s payouts, not added to your budget.
-                </p>
-                <Notice tone="neutral">
-                  <p>
-                    The project name and descriptions are saved privately after
-                    creation. Only a fingerprint, wallet addresses, amounts and
-                    deadlines go on-chain.
-                  </p>
-                </Notice>
-                <Button
-                  className="btn-block"
-                  type="submit"
-                  disabled={
-                    reviewing ||
-                    creating ||
-                    (tx.isBusy() && !pendingCreation) ||
-                    creationConfirmed
-                  }
-                >
-                  {reviewing
-                    ? "Checking draft…"
-                    : pendingCreation
-                      ? "Check pending creation"
-                      : "Review draft"}
-                </Button>
-                {error && !review && (
-                  <p
-                    role="alert"
-                    aria-label="Draft validation"
-                    className="form-error"
-                  >
-                    {error}
-                  </p>
-                )}
-              </CardBody>
-            </Card>
-          </aside>
+                );
+              })}
+            </ol>
+            <div className="pc-add-row">
+              <Button
+                variant="secondary"
+                className="pc-add"
+                disabled={milestones.length >= 5}
+                onClick={addMilestone}
+              >
+                <Plus size={15} aria-hidden="true" />
+                Add milestone {milestones.length >= 5 && "(limit reached)"}
+              </Button>
+              <span className="pc-count">{milestones.length} of 5</span>
+            </div>
+          </section>
         </div>
+        <aside className="pc-aside">
+          <section className="panel pc-summary" aria-labelledby="pc-review">
+            <SectionHead
+              step={4}
+              id="pc-review"
+              title="Review"
+              description="Check the total, then review the draft before signing."
+            />
+            <div className="pc-total">
+              <span className="pc-total-label">Project total</span>
+              <span className="pc-total-value">
+                <Money amount={total} />
+              </span>
+              <span className="pc-total-note">
+                {milestones.length}{" "}
+                {milestones.length === 1 ? "milestone" : "milestones"} · funded
+                after creation
+              </span>
+            </div>
+            <ol className="pc-breakdown" aria-label="Milestone amounts">
+              {milestones.map((m, i) => {
+                const amount = parseMUSD(m.amount);
+                return (
+                  <li key={i}>
+                    <span className="pc-breakdown-name">
+                      {i + 1}. {m.title.trim() || `Milestone ${i + 1}`}
+                    </span>
+                    <span className="pc-breakdown-amount">
+                      {amount !== null ? <Money amount={amount} /> : "—"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+            <KeyValue
+              className="pc-terms"
+              items={[
+                { label: "Payment token", value: "MockUSD (mUSD)" },
+                { label: "Service fee", value: "1% of each payout" },
+                { label: "Review window", value: "72 hours" },
+              ]}
+            />
+            <p className="pc-fine">
+              The service fee is taken from the freelancer’s payouts, not added
+              to your total.
+            </p>
+            <Notice tone="neutral" className="pc-privacy">
+              <p>
+                The project name and descriptions are saved privately after
+                creation. Only a fingerprint, wallet addresses, amounts and
+                deadlines go on-chain.
+              </p>
+            </Notice>
+            <Button
+              className="btn-block"
+              type="submit"
+              disabled={
+                reviewing ||
+                creating ||
+                (tx.isBusy() && !pendingCreation) ||
+                creationConfirmed
+              }
+            >
+              {reviewing
+                ? "Checking draft…"
+                : pendingCreation
+                  ? "Check pending creation"
+                  : "Review draft"}
+            </Button>
+            {error && !review && (
+              <p
+                role="alert"
+                aria-label="Draft validation"
+                className="form-error"
+              >
+                {error}
+              </p>
+            )}
+          </section>
+        </aside>
       </form>
       <Dialog
         open={review}
         onClose={() => setReview(false)}
         title="Review your project draft"
       >
-        <div className="stack-sm">
-          <span className="chip w-fit">Local draft · not created</span>
-          <div>
-            <h3>{title}</h3>
-            <p className="small text-muted mt-1 whitespace-pre-wrap break-words">
-              {description}
-            </p>
-          </div>
-          <KeyValue
-            items={[
-              { label: "Milestones", value: milestones.length },
-              { label: "Budget", value: `${formatMUSD(total)} mUSD` },
-            ]}
+        {created ? (
+          <TransactionSuccess
+            title="Project created"
+            summary={
+              <>
+                {projectLabel(created.id)} · {created.title}. Funding escrow is
+                the next step, from the project page.
+              </>
+            }
+            amount={created.total}
+            hash={created.hash}
+            warning={
+              created.metadataFailed
+                ? "The project exists on-chain, but its name and descriptions weren’t saved. Open the project and retry saving its details there. Do not create another project."
+                : undefined
+            }
+            returnLabel="View project"
+            onReturn={viewCreatedProject}
           />
-          <p className="small text-muted">
-            {deployment.ready
-              ? "This creates an unfunded project with you as the client. Check the amounts and dates — they can’t be changed later. Funding is a separate step afterwards."
-              : "Connect a wallet to a verified local deployment to create this project. This is still an unsubmitted local draft."}{" "}
-            Creating needs a little local ETH for gas, but no mUSD.
-          </p>
-          {!deployment.ready && deployment.isConnected && (
-            <Notice tone="warning" role="status">
-              <p>
-                {!deployment.supported
-                  ? `Switch your wallet to ${networkLabel}.`
-                  : deployment.error
-                    ? describeError(deployment.error).message
-                    : "Verifying the local deployment. Wait for verification before signing."}
+        ) : (
+          <div className="stack-sm">
+            <span className="chip w-fit">Local draft · not created</span>
+            <div className="min-w-0">
+              <h3 className="pc-review-title">{reviewTitle}</h3>
+              <p className="small text-muted mt-1 whitespace-pre-wrap break-words">
+                {reviewDescription}
               </p>
-            </Notice>
-          )}
-          <div ref={dialogFeedback} className="stack-sm">
-            <TransactionFeedback state={tx.state} />
-            {error && (
-              <p
-                role="alert"
-                aria-label="Project creation"
-                className="form-error"
+            </div>
+            <KeyValue
+              items={[
+                { label: "Milestones", value: reviewCount },
+                { label: "Budget", value: `${formatMUSD(reviewTotal)} mUSD` },
+                ...(reviewedDraft
+                  ? [
+                      {
+                        label: "Freelancer",
+                        value: (
+                          <Hash value={reviewedDraft.prepared.freelancer} />
+                        ),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+            {reviewedDraft && (
+              <div className="pc-schedule">
+                <h4>Payment schedule · mUSD</h4>
+                <ol>
+                  {reviewedDraft.draft.milestones.map((m, i) => (
+                    <li key={i}>
+                      <span className="pc-schedule-num" aria-hidden="true">
+                        {i + 1}
+                      </span>
+                      <span className="pc-schedule-main">
+                        <span className="pc-schedule-name">{m.title}</span>
+                        <span className="pc-schedule-due">
+                          Due {dateLabel(m.due)} UTC
+                        </span>
+                      </span>
+                      <span className="pc-schedule-amount">
+                        <Money
+                          amount={reviewedDraft.prepared.amounts[i]}
+                          unit={false}
+                        />
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+            <p className="small text-muted">
+              {deployment.ready
+                ? "This creates an unfunded project with you as the client. Check the amounts and dates — they can’t be changed later. Funding is a separate step afterwards."
+                : "Connect a wallet to a verified local deployment to create this project. This is still an unsubmitted local draft."}{" "}
+              Creating needs a little local ETH for gas, but no mUSD.
+            </p>
+            {!deployment.ready && deployment.isConnected && (
+              <Notice tone="warning" role="status">
+                <p>
+                  {!deployment.supported
+                    ? `Switch your wallet to ${networkLabel}.`
+                    : deployment.error
+                      ? describeError(deployment.error).message
+                      : "Verifying the local deployment. Wait for verification before signing."}
+                </p>
+              </Notice>
+            )}
+            <div ref={dialogFeedback} className="stack-sm">
+              {showSteps && (
+                <ol className="pc-steps" aria-label="Creation progress">
+                  {steps.map((s) => (
+                    <li key={s.label} className={`pc-steps-${s.state}`}>
+                      <span className="pc-steps-dot" aria-hidden="true">
+                        {s.state === "done" ? (
+                          <Check size={11} strokeWidth={3} />
+                        ) : s.state === "current" ? (
+                          <Spinner />
+                        ) : null}
+                      </span>
+                      {s.label}
+                      {s.state !== "upcoming" && (
+                        <span className="sr-only">
+                          {s.state === "done" ? " (done)" : " (in progress)"}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <TransactionFeedback state={tx.state} />
+              {error && (
+                <p
+                  role="alert"
+                  aria-label="Project creation"
+                  className="form-error"
+                >
+                  {error}
+                </p>
+              )}
+            </div>
+            <Button
+              className="btn-block"
+              disabled={
+                !deployment.ready ||
+                creating ||
+                tx.isBusy() ||
+                creationConfirmed ||
+                !sameReviewContext
+              }
+              onClick={() => void createProject()}
+            >
+              {synchronizing
+                ? "Project confirmed · saving details…"
+                : creating
+                  ? "Creating project…"
+                  : creationConfirmed
+                    ? "Project confirmed · check Transactions"
+                    : deployment.ready
+                      ? "Create project in wallet"
+                      : "Create project · not enabled"}
+            </Button>
+            {tx.state.phase === "unconfirmed" && tx.state.hash && (
+              <Button
+                variant="secondary"
+                className="btn-block"
+                disabled={rechecking || creating}
+                onClick={() => void recheckCreation()}
               >
-                {error}
+                {rechecking ? "Checking receipt…" : "Check receipt again"}
+              </Button>
+            )}
+            {deployment.ready && !sameReviewContext && (
+              <p className="small text-muted">
+                The connection changed since draft review. Continue editing,
+                then review again.
               </p>
             )}
-          </div>
-          <Button
-            className="btn-block"
-            disabled={
-              !deployment.ready ||
-              creating ||
-              tx.isBusy() ||
-              creationConfirmed ||
-              !sameReviewContext
-            }
-            onClick={() => void createProject()}
-          >
-            {synchronizing
-              ? "Project confirmed · saving details…"
-              : creating
-                ? "Creating project…"
-                : creationConfirmed
-                  ? "Project confirmed · check Transactions"
-                  : deployment.ready
-                    ? "Create project in wallet"
-                    : "Create project · not enabled"}
-          </Button>
-          {tx.state.phase === "unconfirmed" && tx.state.hash && (
             <Button
-              variant="secondary"
               className="btn-block"
-              disabled={rechecking || creating}
-              onClick={() => void recheckCreation()}
+              variant="ghost"
+              onClick={() => setReview(false)}
             >
-              {rechecking ? "Checking receipt…" : "Check receipt again"}
+              Continue editing
             </Button>
-          )}
-          {deployment.ready && !sameReviewContext && (
-            <p className="small text-muted">
-              The connection changed since draft review. Continue editing, then
-              review again.
-            </p>
-          )}
-          <Button
-            className="btn-block"
-            variant="ghost"
-            onClick={() => setReview(false)}
-          >
-            Continue editing
-          </Button>
-        </div>
+          </div>
+        )}
       </Dialog>
     </>
   );
+}
+
+function SectionHead({
+  step,
+  id,
+  title,
+  description,
+  aside,
+}: {
+  step: number;
+  id: string;
+  title: string;
+  description: string;
+  aside?: ReactNode;
+}) {
+  return (
+    <header className="pc-section-head">
+      <span className="pc-step" aria-hidden="true">
+        {step}
+      </span>
+      <div className="min-w-0">
+        <h2 id={id}>
+          <span className="sr-only">Step {step}: </span>
+          {title}
+        </h2>
+        <p>{description}</p>
+      </div>
+      {aside}
+    </header>
+  );
+}
+
+const isoDate = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  Number.isFinite(Date.parse(`${value}T00:00:00Z`));
+/**
+ * Inline guidance only: the authoritative ordering rule is enforced by
+ * `validateProjectDraft` when the draft is reviewed.
+ */
+function dueOrderHint(milestones: DraftMilestone[], index: number) {
+  if (index === 0) return undefined;
+  const previous = milestones[index - 1].due;
+  const current = milestones[index].due;
+  if (!isoDate(previous) || !isoDate(current) || current > previous)
+    return undefined;
+  return `Pick a date after milestone ${index}’s (${dateLabel(previous)} UTC).`;
 }

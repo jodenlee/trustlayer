@@ -202,10 +202,14 @@ test.describe("persistent metadata and private attachments", () => {
     await page
       .getByRole("button", { name: "Create project in wallet", exact: true })
       .click();
-    await expect(page).toHaveURL(/\/projects\/0$/);
     await expect(
       page.getByText(/created on-chain. Metadata not synchronized/),
     ).toBeVisible();
+    await page
+      .getByTestId("tx-success")
+      .getByRole("button", { name: "View project", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/projects\/0$/);
     expect(state.writes).toEqual(["createProject"]);
     backend.failMetadata(false);
     await save(page, "Recovered existing project");
@@ -262,7 +266,7 @@ test.describe("persistent metadata and private attachments", () => {
       .first();
     await expect(record).toContainText("Combined text and file submission.");
     await expect(record.getByTestId("integrity")).toContainText(
-      "matches the fingerprint recorded on-chain",
+      "Integrity verified · matches the on-chain fingerprint",
     );
     const download = page.waitForEvent("download");
     await record.getByRole("button", { name: "Download & verify" }).click();
@@ -326,9 +330,17 @@ test.describe("persistent metadata and private attachments", () => {
       .getByRole("button", { name: "Confirm in wallet" })
       .click();
     await expect.poll(() => state.writes).toContain("submitMilestone");
-    // The freelancer page's own automatic recovery also hits the outage (once
-    // per page), so the client is the one who completes it below.
+    // Both freelancer-side attempts must hit the outage before it ends: the
+    // submit flow's own link (reported in the success dialog) and the page's
+    // automatic recovery (once per page). Then the client completes it below.
+    await expect(
+      page.getByTestId("tx-success").getByText(/needs a retry/),
+    ).toBeVisible();
     await expect(page.getByText(/File link not completed/)).toBeVisible();
+    await page
+      .getByTestId("tx-success")
+      .getByRole("button", { name: "Back to project" })
+      .click();
     const statuses = async () =>
       (
         await backend.service.db.query(
@@ -345,7 +357,7 @@ test.describe("persistent metadata and private attachments", () => {
       .getByRole("article", { name: "Milestone submission" })
       .first();
     await expect(record.getByTestId("integrity")).toContainText(
-      "matches the fingerprint recorded on-chain",
+      "Integrity verified · matches the on-chain fingerprint",
     );
     await expect(
       page.getByText(/No new blockchain transaction was sent/),
@@ -546,9 +558,7 @@ test.describe("persistent metadata and private attachments", () => {
     await dialog
       .getByRole("button", { name: "Confirm in wallet", exact: true })
       .click();
-    await expect(
-      dialog.getByRole("button", { name: "Confirmed", exact: true }),
-    ).toBeVisible();
+    await expect(dialog.getByTestId("tx-success")).toBeVisible();
     // The response manifest and its attachment are linked to the case.
     await expect
       .poll(() =>

@@ -19,6 +19,10 @@ async function openProject(
   await expect(page.getByRole("heading", { name: "Milestones" })).toBeVisible();
 }
 async function confirm(page: Page, label: string) {
+  // A finished transaction shows its success state; return to the project.
+  const success = page.getByTestId("tx-success");
+  if (await success.isVisible())
+    await success.getByRole("button", { name: "Back to project" }).click();
   await page.getByRole("button", { name: label, exact: true }).click();
   await page
     .getByRole("dialog")
@@ -170,6 +174,9 @@ test("a text-only submission commits its written content and the client reads it
   await confirm(page, "Submit milestone");
   await expect(page.getByText("In review", { exact: true })).toBeVisible();
   await expect(page.getByText(/Review deadline/)).toBeVisible();
+  // Success appears only after the off-chain manifest link is saved; the
+  // client must not read the record before the freelancer's flow finishes.
+  await expect(page.getByTestId("tx-success")).toBeVisible();
   expect(state.writes).toEqual(["submitMilestone"]);
   const committed = await sha256Hex(
     buildManifest({
@@ -192,7 +199,7 @@ test("a text-only submission commits its written content and the client reads it
     .first();
   await expect(record).toContainText("Review the README first.");
   await expect(record.getByTestId("integrity")).toContainText(
-    "matches the fingerprint recorded on-chain",
+    "Integrity verified · matches the on-chain fingerprint",
   );
   const link = record.getByRole("link", {
     name: "https://example.com/release",
@@ -388,6 +395,10 @@ test("creation confirms receipt project ID and labels metadata as session-only",
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Create project in wallet", exact: true })
+    .click();
+  await page
+    .getByTestId("tx-success")
+    .getByRole("button", { name: "View project", exact: true })
     .click();
   await expect(page).toHaveURL(/\/projects\/0$/);
   await expect(

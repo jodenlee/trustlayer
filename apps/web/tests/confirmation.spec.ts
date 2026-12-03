@@ -108,6 +108,10 @@ test("a stale wallet nonce is reported as stuck, blocks duplicates across refres
   await final
     .getByRole("button", { name: "Create project in wallet", exact: true })
     .click();
+  await final
+    .getByTestId("tx-success")
+    .getByRole("button", { name: "View project", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/projects\/0$/);
   expect(state.writes).toEqual(["createProject"]);
   expect(state.projects).toHaveLength(1);
@@ -159,6 +163,11 @@ test("a receipt timeout is not a failure: rechecking recovers the same project o
   state.defer(false);
   await dialog
     .getByRole("button", { name: "Check receipt again", exact: true })
+    .click();
+  const success = dialog.getByTestId("tx-success");
+  await expect(success).toContainText("Project created");
+  await success
+    .getByRole("button", { name: "View project", exact: true })
     .click();
   await expect(page).toHaveURL(/\/projects\/0$/);
   await expect(

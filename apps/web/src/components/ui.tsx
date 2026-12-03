@@ -17,7 +17,7 @@ import type {
   TextareaHTMLAttributes,
 } from "react";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "danger-outline";
 export function Button({
   variant = "primary",
   size,

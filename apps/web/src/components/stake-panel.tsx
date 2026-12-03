@@ -74,18 +74,22 @@ export function StakePanel({
   const remaining =
     amount !== null && check.allowanceOk ? view.allowance - amount : undefined;
   return (
-    <Card label="Add stake">
+    <Card label="Add stake" className="jw-stake">
       <CardHeading
         title="Add stake"
-        description="Two separate confirmations: approve an allowance, then deposit."
+        description="Two separate steps: approve an allowance, then deposit."
       />
-      <CardBody className="stack-sm">
-        <section className="action-box" aria-label="Stake allowance">
-          <h3>1. Stake allowance</h3>
+      <CardBody className="jw-steps">
+        <section className="jw-step" aria-label="Stake allowance">
+          <h3 className="jw-step-title">
+            <span className="jw-step-num" aria-hidden="true">
+              1
+            </span>
+            Stake allowance
+          </h3>
           <p className="small text-muted">
-            Approving lets the juror registry take up to this amount when you
-            deposit. It doesn’t move or deposit any mUSD. A new amount replaces
-            your current allowance; it isn’t added to it.
+            Lets the jury contract take up to this amount when you deposit.
+            Nothing moves yet. A new amount replaces the current one.
           </p>
           <KeyValue
             items={[
@@ -185,17 +189,30 @@ export function StakePanel({
             )}
           </div>
           {step?.kind === "unchanged" && view.allowance > 0n && (
-            <p className="small text-muted">
-              <Check size={12} aria-hidden="true" /> This allowance is already
-              approved. Enter a different total to change it.
+            <p
+              className="small text-muted"
+              style={{ display: "flex", gap: 6, alignItems: "baseline" }}
+            >
+              <Check
+                size={12}
+                aria-hidden="true"
+                style={{ flex: "none", alignSelf: "center" }}
+              />
+              This allowance is already approved. Enter a different total to
+              change it.
             </p>
           )}
         </section>
-        <section className="action-box" aria-label="Deposit stake">
-          <h3>2. Deposit stake</h3>
+        <section className="jw-step" aria-label="Deposit stake">
+          <h3 className="jw-step-title">
+            <span className="jw-step-num" aria-hidden="true">
+              2
+            </span>
+            Deposit stake
+          </h3>
           <p className="small text-muted">
-            Moves mUSD from your wallet into juror stake. You need at least{" "}
-            <Money amount={view.minimum} /> available to be assigned new cases.
+            You need <Money amount={view.minimum} /> available to be assigned
+            cases.
           </p>
           <KeyValue
             items={[
@@ -248,10 +265,16 @@ export function StakePanel({
               {check.allowanceOk ? "covers" : "doesn’t cover"} this amount
             </li>
           </ul>
-          {check.reason && (
+          {check.reason ? (
             <p className="small text-muted" data-testid="deposit-blocked">
               {check.reason}
             </p>
+          ) : (
+            remaining !== undefined && (
+              <p className="small text-muted">
+                Allowance left after this deposit: <Money amount={remaining} />
+              </p>
+            )
           )}
           <div className="button-row">
             <ReviewedAction

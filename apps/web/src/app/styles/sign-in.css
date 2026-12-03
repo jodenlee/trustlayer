@@ -1,0 +1,224 @@
+/* Sign-in / landing page styles. Uses the tokens in globals.css. */
+.si {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--surface);
+}
+.si-brand {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-5);
+  padding: var(--space-7);
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+.si-mark {
+  display: grid;
+  place-items: center;
+  width: clamp(160px, 22vw, 300px);
+  aspect-ratio: 1;
+  color: var(--brand);
+}
+.si-mark svg {
+  width: 100%;
+  height: 100%;
+}
+.si-wordmark {
+  font-size: clamp(22px, 2.2vw, 30px);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+.si-main {
+  display: grid;
+  align-items: center;
+  padding: var(--space-7) var(--space-7);
+}
+.si-panel {
+  display: grid;
+  gap: var(--space-4);
+  width: min(400px, 100%);
+}
+.si-headline {
+  font-size: clamp(34px, 4vw, 52px);
+  line-height: 1.08;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  color: var(--text);
+}
+.si-tagline {
+  margin-top: calc(-1 * var(--space-2));
+  font-size: 17px;
+  color: var(--text-2);
+}
+.si-title {
+  margin-top: var(--space-5);
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.si-stage {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  animation: si-enter 200ms var(--ease-out, ease-out) both;
+}
+@keyframes si-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.si-step {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.si-account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  font-size: 13px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+  justify-self: start;
+  max-width: 100%;
+}
+.si-account-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+.si-buttons {
+  display: grid;
+  gap: var(--space-2);
+}
+.si-buttons .btn,
+.si-primary {
+  min-height: 48px;
+  border-radius: var(--radius-pill);
+  font-size: 15px;
+}
+.si-hint {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.si-switch {
+  justify-self: start;
+}
+.si-error {
+  margin: 0;
+}
+.si-foot {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.si-network {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.si-about > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--text-2);
+  cursor: pointer;
+  list-style: none;
+}
+.si-about > summary::-webkit-details-marker {
+  display: none;
+}
+.si-about > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--text-3);
+  border-bottom: 1.5px solid var(--text-3);
+  transform: rotate(45deg) translate(-2px, -2px);
+  transition: transform 150ms var(--ease, ease);
+}
+.si-about[open] > summary::after {
+  transform: rotate(-135deg);
+}
+.si-about > summary:hover {
+  color: var(--text);
+}
+.si-about-body {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.si-about-body ul {
+  display: grid;
+  gap: 4px;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+@media (max-width: 1023px) {
+  .si {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-content: center;
+  }
+  .si-brand {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: var(--space-3);
+    padding: calc(var(--space-6) + env(safe-area-inset-top))
+      max(var(--space-4), env(safe-area-inset-right)) 0
+      max(var(--space-4), env(safe-area-inset-left));
+    border-right: 0;
+  }
+  .si-mark {
+    width: 56px;
+  }
+  .si-wordmark {
+    font-size: 22px;
+  }
+  .si-main {
+    align-items: start;
+    justify-items: center;
+    padding: var(--space-6) max(var(--space-4), env(safe-area-inset-right))
+      calc(var(--space-6) + env(safe-area-inset-bottom))
+      max(var(--space-4), env(safe-area-inset-left));
+  }
+  .si-headline {
+    font-size: clamp(30px, 8vw, 40px);
+  }
+  .si-title {
+    margin-top: var(--space-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .si-stage {
+    animation: none;
+  }
+  .si-about > summary::after {
+    transition: none;
+  }
+}

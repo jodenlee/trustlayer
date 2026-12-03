@@ -77,7 +77,9 @@ test("zero mUSD creation visibly waits for the wallet and receipt before navigat
       ),
     )
     .toBe(1);
-  await expect(dialog.getByText(/Confirm it when prompted/)).toBeInViewport();
+  await expect(
+    dialog.getByText(/Approve the request in your wallet/),
+  ).toBeInViewport();
   await expect(
     dialog.getByRole("button", { name: "Creating project…", exact: true }),
   ).toBeDisabled();
@@ -90,13 +92,21 @@ test("zero mUSD creation visibly waits for the wallet and receipt before navigat
   await expect(dialog.locator(".hash-full")).toHaveText(/^0x[\da-f]{64}$/i);
   expect(state.writes).toEqual(["createProject"]);
   state.defer(false);
-  await expect(page).toHaveURL(/\/projects\/0$/);
+  // Confirmation ends in an in-dialog success state, never an automatic jump.
+  const success = dialog.getByTestId("tx-success");
+  await expect(success).toContainText("Project created");
+  await expect(success).toContainText("Project #1");
   await expect(
     page.getByText(
       "Project #1 created on-chain. Metadata synchronized. Funding is a separate step.",
       { exact: true },
     ),
   ).toBeVisible();
+  await expect(page).toHaveURL(/\/projects\/new$/);
+  await success
+    .getByRole("button", { name: "View project", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/projects\/0$/);
   expect(state.projects[0].state).toBe(0);
   expect(state.projects[0].remaining).toBe(0n);
 });
@@ -137,6 +147,11 @@ test("creation extracts a nonzero ID from the confirmed receipt", async ({
   const dialog = await reviewProject(page, state);
   await dialog
     .getByRole("button", { name: "Create project in wallet", exact: true })
+    .click();
+  const success = dialog.getByTestId("tx-success");
+  await expect(success).toContainText("Project #2");
+  await success
+    .getByRole("button", { name: "View project", exact: true })
     .click();
   await expect(page).toHaveURL(/\/projects\/1$/);
   expect(state.writes).toEqual(["createProject"]);

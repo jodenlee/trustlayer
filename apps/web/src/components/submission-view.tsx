@@ -201,12 +201,12 @@ export function SubmissionView({
           <p className="small text-muted integrity" data-testid="integrity">
             <ShieldCheck size={13} aria-hidden="true" />{" "}
             {onChain
-              ? "Verified: this content matches the fingerprint recorded on-chain and can’t be changed."
+              ? "Integrity verified · matches the on-chain fingerprint"
               : file.category === "evidence"
-                ? "Verified against its recorded fingerprint. Additional evidence is kept off-chain and can’t be edited."
+                ? "Integrity verified · off-chain evidence"
                 : file.status === "linked"
-                  ? "Verified against its recorded fingerprint."
-                  : "Prepared but not yet confirmed on-chain."}
+                  ? "Integrity verified"
+                  : "Not submitted yet"}
           </p>
         </>
       )}

@@ -1,0 +1,315 @@
+/* juror page styles (UI 2.0 phase 2). Uses the tokens in globals.css. */
+
+/* Amounts on this page wrap rather than push the layout sideways. */
+.jw-hero .money,
+.jw-duties .money,
+.jw-stake .money,
+.jw-withdraw .money {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Status hero: eligibility and stake ---------- */
+.jw-hero {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5);
+}
+.jw-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.jw-hero-status {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.jw-hero-status .status {
+  font-size: 13px;
+  padding: 3px 11px 3px 10px;
+}
+.jw-hero-title {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+.jw-hero-sub {
+  max-width: 52ch;
+  color: var(--text-2);
+}
+.jw-meter {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+}
+.jw-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand);
+  transition: width 0.3s var(--ease);
+}
+.jw-figures {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.jw-figures > div {
+  display: grid;
+  align-content: end;
+  gap: 2px;
+  min-width: 0;
+}
+.jw-figures dt {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.jw-figures dd {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.jw-figures .jw-figure-main dd {
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+.jw-figures dd .currency {
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+/* ---------- Responsibilities ---------- */
+.jw-duties {
+  display: grid;
+  gap: var(--space-3);
+}
+.jw-duty-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.jw-duty-grid > div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.jw-duty-grid dt {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.jw-duty-grid dd {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.jw-duty-grid dd.jw-duty-hint {
+  font-size: 12.5px;
+  font-weight: 450;
+  letter-spacing: 0;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.jw-duty-grid > .jw-duty-hot {
+  border-left: 3px solid var(--brand);
+  background: var(--surface);
+}
+.jw-duty-grid > .jw-duty-hot dd {
+  color: var(--brand-ink);
+}
+.jw-todo {
+  display: grid;
+  gap: var(--space-2);
+}
+.jw-todo li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface);
+  min-width: 0;
+}
+.jw-todo-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.jw-todo-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.jw-todo-text span {
+  font-size: 13px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.jw-todo .btn {
+  flex: none;
+}
+
+/* ---------- Manage stake ---------- */
+.jw-manage {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+.jw-manage-head h2 {
+  font-size: 17px;
+}
+.jw-manage-head p {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.jw-stake {
+  container-type: inline-size;
+}
+.jw-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+.jw-step {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.jw-step + .jw-step {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+.jw-step-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 15px;
+  font-weight: 600;
+}
+.jw-step-num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.jw-step .kv {
+  padding: 2px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+@container (min-width: 680px) {
+  .jw-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+  .jw-step + .jw-step {
+    padding-top: 0;
+    padding-left: var(--space-6);
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+}
+.jw-withdraw-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+@media (min-width: 721px) {
+  .jw-withdraw-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  /* Align the button with the input, below the field label. */
+  .jw-withdraw-action {
+    padding-top: 26px;
+  }
+}
+
+/* ---------- Phone ---------- */
+@media (max-width: 720px) {
+  .jw-hero {
+    padding: 18px;
+  }
+  .jw-hero-top {
+    flex-direction: column;
+  }
+  .jw-hero-top > .btn {
+    order: -1;
+    align-self: flex-end;
+    margin: -6px -6px -10px 0;
+  }
+  .jw-hero-title {
+    font-size: 18px;
+  }
+  .jw-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--space-4);
+  }
+  .jw-figures .jw-figure-main {
+    grid-column: 1 / -1;
+  }
+  .jw-figures .jw-figure-main dd {
+    font-size: 28px;
+  }
+  .jw-figures dd {
+    font-size: 16px;
+  }
+  .jw-duty-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .jw-duty-grid > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-3);
+    padding: 14px var(--space-4);
+  }
+  .jw-duty-grid dt {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 14px;
+    font-weight: 550;
+    color: var(--text);
+  }
+  .jw-duty-grid dd {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    font-size: 22px;
+  }
+  .jw-duty-grid dd.jw-duty-hint {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .jw-todo li {
+    flex-wrap: wrap;
+  }
+  .jw-todo .btn {
+    flex: 1 1 100%;
+  }
+}
