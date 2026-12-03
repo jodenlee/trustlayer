@@ -1,6 +1,6 @@
 import { expect, type Page, type Route } from "@playwright/test";
 import { createSiweMessage } from "viem/siwe";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 /**
  * Browser-only SIWE API stand-in for UI workflow tests. It exercises the real
@@ -14,6 +14,26 @@ export interface MockAuth {
   logouts: () => number;
   expire: () => Promise<void>;
   setProfile: (name: string) => void;
+  /** In-memory private files (mock only; real storage is tested elsewhere). */
+  files: () => MockFile[];
+}
+export interface MockFile {
+  id: string;
+  category: string;
+  kind: "file" | "manifest";
+  filename: string;
+  media_type: string;
+  byte_size: number;
+  content_hash: string;
+  status: string;
+  uploader: string;
+  project_id: string;
+  milestone_index: number;
+  dispute_id: string | null;
+  transaction_hash: string | null;
+  manifest_id: string | null;
+  created_at: string;
+  bytes: Buffer;
 }
 export async function installAuth(
   page: Page,
@@ -29,6 +49,7 @@ export async function installAuth(
   let logouts = 0;
   let displayName = "";
   const token = randomBytes(32).toString("hex");
+  const stored: MockFile[] = [];
   if (options.exposeSigner !== false)
     await page.exposeFunction(
       "__signBackendMessage",
@@ -111,8 +132,87 @@ export async function installAuth(
         { error: { code: "not_found", message: "No saved project details." } },
         404,
       );
-    if (path === "/api/files" && request.method() === "GET")
-      return json(route, { files: [], maxBytes: 10 * 1024 * 1024 });
+    if (path === "/api/files" && request.method() === "GET") {
+      const q = url.searchParams;
+      return json(route, {
+        files: stored
+          .filter(
+            (f) =>
+              f.project_id === q.get("projectId") &&
+              f.milestone_index === Number(q.get("milestoneIndex")) &&
+              (f.uploader === address || f.status === "linked"),
+          )
+          .map((f) => ({ ...f, bytes: undefined })),
+        maxBytes: 10 * 1024 * 1024,
+      });
+    }
+    if (path === "/api/files" && request.method() === "POST" && address) {
+      const q = url.searchParams;
+      const bytes = request.postDataBuffer() ?? Buffer.alloc(0);
+      const hash = `0x${createHash("sha256").update(bytes).digest("hex")}`;
+      if (hash !== request.headers()["x-content-sha256"])
+        return json(route, { error: { message: "Hash mismatch" } }, 422);
+      const kind = q.get("kind") === "manifest" ? "manifest" : "file";
+      const category = q.get("category")!;
+      const file: MockFile = {
+        id: randomUUID(),
+        category,
+        kind,
+        filename:
+          kind === "manifest"
+            ? "submission.json"
+            : decodeURIComponent(request.headers()["x-file-name"] ?? "file"),
+        media_type: request.headers()["content-type"] ?? "text/plain",
+        byte_size: bytes.length,
+        content_hash: hash,
+        status: category === "evidence" ? "linked" : "ready",
+        uploader: address,
+        project_id: q.get("projectId")!,
+        milestone_index: Number(q.get("milestoneIndex")),
+        dispute_id: q.get("disputeId"),
+        transaction_hash: null,
+        manifest_id: null,
+        created_at: new Date().toISOString(),
+        bytes,
+      };
+      stored.push(file);
+      return json(route, { file: { ...file, bytes: undefined } });
+    }
+    const associate = /^\/api\/files\/([^/]+)\/associate$/.exec(path);
+    if (associate && request.method() === "POST") {
+      const file = stored.find((f) => f.id === associate[1]);
+      if (!file) return json(route, { error: { message: "Missing" } }, 404);
+      const body = request.postDataJSON() as { transactionHash: string };
+      file.status = "linked";
+      file.transaction_hash = body.transactionHash;
+      if (file.kind === "manifest") {
+        const m = JSON.parse(file.bytes.toString("utf8")) as {
+          attachments: { sha256: string }[];
+        };
+        for (const a of m.attachments) {
+          const att = stored.find(
+            (f) => f.content_hash === a.sha256 && f.status === "ready",
+          );
+          if (att) {
+            att.status = "linked";
+            att.manifest_id = file.id;
+            att.transaction_hash = body.transactionHash;
+          }
+        }
+      }
+      return json(route, { file: { ...file, bytes: undefined } });
+    }
+    const download = /^\/api\/files\/([^/]+)$/.exec(path);
+    if (download && request.method() === "GET") {
+      const file = stored.find((f) => f.id === download[1]);
+      if (!file || (file.status !== "linked" && file.uploader !== address))
+        return json(route, { error: { message: "Not available" } }, 403);
+      return route.fulfill({
+        status: 200,
+        headers: { "content-type": "application/octet-stream" },
+        body: file.bytes,
+      });
+    }
     return route.fallback();
   });
   return {
@@ -126,6 +226,7 @@ export async function installAuth(
     setProfile: (name) => {
       displayName = name;
     },
+    files: () => stored,
   };
 }
 /**

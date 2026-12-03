@@ -1,4 +1,5 @@
 "use client";
+import { projectLabel } from "@/lib/display-ids";
 import Link from "next/link";
 import { useState } from "react";
 import { Plus, RefreshCw, Search } from "lucide-react";
@@ -31,7 +32,7 @@ import { useProjectTitles } from "./project-metadata";
 
 /**
  * Display names for projects: saved metadata when signed in, otherwise this
- * session's creation draft, otherwise "Project #id". Never fabricated.
+ * session's creation draft, otherwise "Project #<id + 1>". Never fabricated.
  */
 export function useProjectNames(projects: ChainProject[]) {
   const deployment = useVerifiedDeployment();
@@ -49,7 +50,7 @@ export function useProjectNames(projects: ChainProject[]) {
       String(p.id),
       titles.get(String(p.id)) ??
         session.metadata(scope, p.id, p.metadataHash)?.title ??
-        `Project #${p.id}`,
+        projectLabel(p.id),
     ]),
   );
 }
@@ -78,10 +79,10 @@ export function ChainProjectTable({
           render: (p) => (
             <div>
               <Link className="row-title" href={`/projects/${p.id}`}>
-                {names.get(String(p.id)) ?? `Project #${p.id}`}
+                {names.get(String(p.id)) ?? projectLabel(p.id)}
               </Link>
               <p className="row-subtitle">
-                #{p.id.toString()} · {roleLabel[projectRole(p, account)]}
+                {projectLabel(p.id)} · {roleLabel[projectRole(p, account)]}
               </p>
             </div>
           ),

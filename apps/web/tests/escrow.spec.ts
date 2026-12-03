@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { escrowRpc } from "../test-support/escrow-rpc";
 import { TrustEscrowAbi } from "@trustlayer/contracts";
 import { encodeFunctionData } from "viem";
+import { buildManifest, sha256Hex } from "../src/lib/submission-manifest";
 import { accountA, accountB, installWallet } from "./wallet-fixture";
 import { installAuth, signIn, switchAccount } from "./auth-fixture";
 
@@ -140,24 +141,68 @@ test("only the named freelancer can accept a funded project", async ({
   await expect(page.getByText("Active", { exact: true }).first()).toBeVisible();
   expect(state.writes).toEqual(["acceptProject"]);
 });
-test("submission accepts a non-sensitive hash and displays confirmed review deadline", async ({
+test("a text-only submission commits its written content and the client reads it safely", async ({
   page,
 }) => {
   const state = escrowRpc({ state: 2 });
   await openProject(page, state, accountB);
+  const submit = page.getByRole("button", {
+    name: "Submit milestone",
+    exact: true,
+  });
+  await expect(submit).toBeDisabled();
+  // Empty submissions are rejected before anything is saved or sent.
   await page
-    .getByLabel("Deliverable fingerprint (SHA-256)")
-    .fill("private file contents");
+    .getByRole("button", { name: "Prepare submission", exact: true })
+    .click();
   await expect(
-    page.getByRole("button", { name: "Submit milestone", exact: true }),
-  ).toBeDisabled();
+    page.getByText("Add written content, at least one file, or both."),
+  ).toBeVisible();
+  await expect(submit).toBeDisabled();
+  const notes =
+    "Build delivered: https://example.com/release" +
+    "\nReview the README first. <img src=x onerror=alert(1)>";
+  await page.getByLabel("Submission notes").fill(notes);
   await page
-    .getByLabel("Deliverable fingerprint (SHA-256)")
-    .fill(`0x${"a".repeat(64)}`);
+    .getByRole("button", { name: "Prepare submission", exact: true })
+    .click();
+  await expect(page.getByTestId("submission-prepared")).toBeVisible();
   await confirm(page, "Submit milestone");
   await expect(page.getByText("In review", { exact: true })).toBeVisible();
   await expect(page.getByText(/Review deadline/)).toBeVisible();
   expect(state.writes).toEqual(["submitMilestone"]);
+  const committed = await sha256Hex(
+    buildManifest({
+      kind: "deliverable",
+      chainId: state.manifest.chainId,
+      escrow: state.manifest.contracts.TrustEscrow.address,
+      projectId: 0n,
+      milestoneIndex: 0,
+      text: notes,
+      attachments: [],
+    }),
+  );
+  expect(state.projects[0].milestones[0].evidence.toLowerCase()).toBe(
+    committed,
+  );
+  // The client reads the verified text; links are safe, markup stays text.
+  await switchAccount(page, accountA);
+  const record = page
+    .getByRole("article", { name: "Milestone submission" })
+    .first();
+  await expect(record).toContainText("Review the README first.");
+  await expect(record.getByTestId("integrity")).toContainText(
+    "matches the fingerprint recorded on-chain",
+  );
+  const link = record.getByRole("link", {
+    name: "https://example.com/release",
+  });
+  await expect(link).toHaveAttribute("rel", /noopener/);
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(record).toContainText("<img src=x onerror=alert(1)>");
+  await expect(page.locator('img[src="x"]')).toHaveCount(0);
+  // Project ID 0 is shown as Project #1; the route keeps the raw ID.
+  await expect(page).toHaveURL(/\/projects\/0$/);
 });
 test("client approval displays gross, exact fee and net, then records actual settlement", async ({
   page,
@@ -356,7 +401,7 @@ test("creation confirms receipt project ID and labels metadata as session-only",
   expect(state.projects[0].state).toBe(0);
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Project #0", exact: true }),
+    page.getByRole("heading", { name: "Project #1", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText("No saved description for this project."),

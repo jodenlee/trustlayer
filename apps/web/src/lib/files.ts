@@ -14,6 +14,10 @@ export interface FileRecord {
   dispute_id: string | null;
   transaction_hash: string | null;
   created_at: string;
+  /** "manifest": canonical written-content manifest committed on-chain. */
+  kind: "file" | "manifest";
+  /** For an attachment committed through a linked manifest, that manifest. */
+  manifest_id: string | null;
   /**
    * "pending": a staged deliverable whose hash matches the live on-chain
    * submission but whose receipt association is not recorded yet.

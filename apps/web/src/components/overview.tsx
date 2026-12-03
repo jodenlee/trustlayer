@@ -1,4 +1,5 @@
 "use client";
+import { disputeLabel, projectLabel } from "@/lib/display-ids";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -66,7 +67,9 @@ const copy: Record<
   claim: { title: () => "Claim your juror reward", icon: Coins },
 };
 function detail(item: AttentionItem, now: bigint, name?: string) {
-  const project = name ?? `Project #${item.projectId}`;
+  const project =
+    name ??
+    (item.projectId !== undefined ? projectLabel(item.projectId) : "Project");
   const when =
     item.deadline !== undefined
       ? ` · ${timeUntil(item.deadline, now)} (${chainDate(item.deadline)})`
@@ -77,7 +80,7 @@ function detail(item: AttentionItem, now: bigint, name?: string) {
     case "finalize":
       return `${project} · Voting has closed; anyone involved can settle it`;
     case "claim":
-      return `${project} · Dispute #${item.disputeId} is finalized`;
+      return `${project} · ${disputeLabel(item.disputeId!)} is finalized`;
     default:
       return `${project}${when}`;
   }

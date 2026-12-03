@@ -1,4 +1,5 @@
 "use client";
+import { disputeLabel, projectLabel } from "@/lib/display-ids";
 import Link from "next/link";
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
@@ -68,10 +69,10 @@ export function ChainDisputes({ jurorOnly = false }: { jurorOnly?: boolean }) {
           render: (c) => (
             <div>
               <Link className="row-title" href={`/disputes/${c.id}`}>
-                Dispute #{c.id.toString()}
+                {disputeLabel(c.id)}
               </Link>
               <p className="row-subtitle">
-                Project #{c.dispute.projectId.toString()} · Milestone{" "}
+                {projectLabel(c.dispute.projectId)} · Milestone{" "}
                 {Number(c.dispute.milestoneIndex) + 1} · You:{" "}
                 {roleText[caseRole(c.dispute, account!)]}
               </p>

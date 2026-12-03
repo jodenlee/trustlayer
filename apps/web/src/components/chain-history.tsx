@@ -1,4 +1,5 @@
 "use client";
+import { disputeLabel, projectLabel } from "@/lib/display-ids";
 import Link from "next/link";
 import { useState } from "react";
 import { useConnection } from "wagmi";
@@ -97,7 +98,7 @@ export function ChainHistory({
                           className="text-link"
                           href={`/disputes/${e.disputeId}`}
                         >
-                          Dispute #{e.disputeId.toString()}
+                          {disputeLabel(e.disputeId)}
                         </Link>
                       </>
                     )}
@@ -109,7 +110,7 @@ export function ChainHistory({
                           className="text-link"
                           href={`/projects/${e.projectId}`}
                         >
-                          Project #{e.projectId.toString()}
+                          {projectLabel(e.projectId)}
                         </Link>
                       </>
                     )}
@@ -241,7 +242,8 @@ export function SessionHistory({
                   <span className="row-title">{a.kind}</span>
                   <p className="row-subtitle">
                     {a.state.phase}
-                    {a.projectId !== undefined && ` · Project #${a.projectId}`}
+                    {a.projectId !== undefined &&
+                      ` · ${projectLabel(a.projectId)}`}
                     {a.disputeId !== undefined && (
                       <>
                         {" "}
@@ -250,7 +252,7 @@ export function SessionHistory({
                           className="text-link"
                           href={`/disputes/${a.disputeId}`}
                         >
-                          Dispute #{a.disputeId.toString()}
+                          {disputeLabel(a.disputeId)}
                         </Link>
                       </>
                     )}

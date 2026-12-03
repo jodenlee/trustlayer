@@ -34,6 +34,8 @@ const targetSchema = scopeSchema.extend({
 });
 const uploadSchema = targetSchema.extend({
   category: z.enum(["deliverable", "opening", "response", "evidence"]),
+  /** "manifest": canonical submission manifest (validated server-side). */
+  kind: z.enum(["file", "manifest"]).optional(),
 });
 function cookieValue(request: Request, name: string) {
   const value = request.headers
@@ -337,6 +339,7 @@ export function createApi(options: {
               request.headers.get("content-type") ?? "",
               bytes,
               hash,
+              input.kind ?? "file",
             ),
           });
         }

@@ -20,6 +20,11 @@ import {
 } from "../src/lib/server/storage";
 import { createApi } from "../src/lib/server/api";
 import { syncConfirmedProject } from "../src/lib/metadata-client";
+import {
+  buildManifest,
+  parseManifest,
+  verifyManifest,
+} from "../src/lib/submission-manifest";
 
 const client = privateKeyToAccount(generatePrivateKey()),
   worker = privateKeyToAccount(generatePrivateKey()),
@@ -439,6 +444,254 @@ describe("Phase 4B private files and metadata", { concurrency: false }, () => {
       [f.id],
     );
     assert.ok((await files.download(j, scope, f.id)).bytes);
+  });
+  describe("submission manifests", () => {
+    const pdf = new TextEncoder().encode("%PDF-1.4\n%%EOF\n");
+    function manifestFor(
+      kind: "deliverable" | "opening" | "response" | "evidence",
+      text: string,
+      attachments: {
+        content_hash: string;
+        byte_size: number;
+        media_type: string;
+        filename: string;
+      }[],
+      extra: { projectId?: string; disputeId?: string | null } = {},
+    ) {
+      return buildManifest({
+        kind,
+        chainId: manifest.chainId,
+        escrow: manifest.contracts.TrustEscrow.address,
+        projectId: extra.projectId ?? "0",
+        milestoneIndex: 0,
+        disputeId: extra.disputeId ?? null,
+        text,
+        attachments: attachments.map((f) => ({
+          sha256: f.content_hash,
+          byteSize: f.byte_size,
+          mediaType: f.media_type,
+          name: f.filename,
+        })),
+      });
+    }
+    const uploadManifest = (
+      bytes: Uint8Array,
+      wallet = b,
+      category:
+        "deliverable" | "opening" | "response" | "evidence" = "deliverable",
+      t: FileTarget = target,
+    ) =>
+      files.upload(
+        wallet,
+        t,
+        category,
+        randomUUID(),
+        "ignored-name.txt",
+        "text/plain",
+        bytes,
+        sha256(bytes),
+        "manifest",
+      );
+    it("text-only submission: committed, readable by the client, verifiable against the chain", async () => {
+      const bytes = manifestFor(
+        "deliverable",
+        "Work complete.\nSee notes.",
+        [],
+      );
+      const m = await uploadManifest(bytes);
+      assert.equal(m.kind, "manifest");
+      assert.equal(m.filename, "submission.json");
+      assert.equal((await files.list(a, target)).length, 0);
+      c.milestone.hash = m.content_hash;
+      c.milestone.state = 1;
+      await files.associate(b, scope, m.id, tx);
+      const listed = await files.list(a, target);
+      assert.deepEqual(
+        listed.map((f) => [f.kind, f.status]),
+        [["manifest", "linked"]],
+      );
+      const { bytes: got } = await files.download(a, scope, m.id);
+      const verified = await verifyManifest(got!, c.milestone.hash);
+      assert.equal(verified.text, "Work complete.\nSee notes.");
+    });
+    it("combined text and files: attachments are linked through the manifest and verifiable", async () => {
+      const attachment = await upload(
+        "deliverable",
+        b,
+        target,
+        randomUUID(),
+        pdf,
+      );
+      const m = await uploadManifest(
+        manifestFor("deliverable", "Report attached.", [attachment]),
+      );
+      c.milestone.hash = m.content_hash;
+      c.milestone.state = 1;
+      // Before association the client sees only the pending manifest.
+      assert.deepEqual(
+        (await files.list(a, target)).map((f) => [f.kind, f.association]),
+        [["manifest", "pending"]],
+      );
+      await assert.rejects(
+        files.download(a, scope, attachment.id),
+        /cannot retrieve/,
+      );
+      await files.associate(a, scope, m.id, tx);
+      const listed = await files.list(a, target);
+      const att = listed.find((f) => f.id === attachment.id)!;
+      assert.equal(att.status, "linked");
+      assert.equal(att.manifest_id, m.id);
+      const { bytes: got } = await files.download(a, scope, attachment.id);
+      const committed = parseManifest(
+        (await files.download(a, scope, m.id)).bytes!,
+      );
+      assert.equal(sha256(got!), committed.attachments[0].sha256);
+      await assert.rejects(
+        files.download(other, scope, attachment.id),
+        /cannot retrieve/,
+      );
+    });
+    it("file-only submissions also work through a manifest", async () => {
+      const attachment = await upload();
+      const m = await uploadManifest(
+        manifestFor("deliverable", "", [attachment]),
+      );
+      c.milestone.hash = m.content_hash;
+      c.milestone.state = 1;
+      await files.associate(b, scope, m.id, tx);
+      assert.equal(
+        (await files.list(a, target)).find((f) => f.id === attachment.id)
+          ?.status,
+        "linked",
+      );
+    });
+    it("a legacy file-only submission is still linked by its own hash, never as a manifest", async () => {
+      const legacy = await linkedDeliverable();
+      assert.deepEqual(
+        (await files.list(a, target)).map((f) => [f.id, f.kind, f.manifest_id]),
+        [[legacy.id, "file", null]],
+      );
+    });
+    it("rejects empty, non-canonical, mis-scoped and unbacked manifests at upload", async () => {
+      const escrow = manifest.contracts.TrustEscrow.address.toLowerCase();
+      const empty = new TextEncoder().encode(
+        `{"attachments":[],"chainId":${manifest.chainId},"disputeId":null,"escrow":"${escrow}","kind":"deliverable","milestoneIndex":0,"projectId":"0","schema":"trustlayer.submission/1","text":""}`,
+      );
+      await assert.rejects(
+        uploadManifest(empty),
+        /written content, at least one file/,
+      );
+      const spaced = new TextEncoder().encode(
+        JSON.stringify(
+          JSON.parse(
+            new TextDecoder().decode(manifestFor("deliverable", "x", [])),
+          ),
+          null,
+          2,
+        ),
+      );
+      await assert.rejects(uploadManifest(spaced), /canonical form/);
+      await assert.rejects(
+        uploadManifest(manifestFor("deliverable", "x", [], { projectId: "1" })),
+        /does not belong to this project/,
+      );
+      await assert.rejects(
+        uploadManifest(
+          manifestFor("deliverable", "x", [
+            {
+              content_hash: `0x${"9".repeat(64)}`,
+              byte_size: 5,
+              media_type: "text/plain",
+              filename: "ghost.txt",
+            },
+          ]),
+        ),
+        /must already be uploaded by you/,
+      );
+      // Someone else's file cannot be committed in your manifest.
+      c.milestone.state = 1;
+      const clientFile = await upload("opening", a, target, randomUUID(), pdf);
+      await assert.rejects(
+        uploadManifest(manifestFor("opening", "x", [clientFile]), b, "opening"),
+        /must already be uploaded by you/,
+      );
+    });
+    it("dispute opening and response manifests reach the counterparty and assigned jurors only", async () => {
+      c.milestone.state = 1;
+      const openingFile = await upload("opening", a, target, randomUUID(), pdf);
+      const opening = await uploadManifest(
+        manifestFor(
+          "opening",
+          "The delivery is incomplete. I request a refund.",
+          [openingFile],
+        ),
+        a,
+        "opening",
+      );
+      const caseTarget = dispute();
+      c.dispute!.openingHash = opening.content_hash;
+      await files.associate(a, scope, opening.id, tx, "0");
+      for (const wallet of [b, j]) {
+        const text = parseManifest(
+          (await files.download(wallet, scope, opening.id)).bytes!,
+        ).text;
+        assert.match(text, /request a refund/);
+        assert.ok((await files.download(wallet, scope, openingFile.id)).bytes);
+      }
+      // A written response without files.
+      const response = await uploadManifest(
+        manifestFor("response", "The work matches the agreed scope.", [], {
+          disputeId: "0",
+        }),
+        b,
+        "response",
+        caseTarget,
+      );
+      c.dispute!.responseHash = response.content_hash;
+      await files.associate(b, scope, response.id, tx, "0");
+      assert.match(
+        parseManifest((await files.download(j, scope, response.id)).bytes!)
+          .text,
+        /agreed scope/,
+      );
+      await assert.rejects(
+        files.download(other, scope, response.id),
+        /cannot retrieve/,
+      );
+      await assert.rejects(files.list(other, caseTarget), /cannot access/);
+    });
+    it("additional case evidence supports text, files or both and stays append-only", async () => {
+      const caseTarget = dispute();
+      const file = await upload("evidence", a, caseTarget, randomUUID(), pdf);
+      const note = await uploadManifest(
+        manifestFor("evidence", "Timeline of events attached.", [file], {
+          disputeId: "0",
+        }),
+        a,
+        "evidence",
+        caseTarget,
+      );
+      assert.equal(note.status, "linked");
+      const textOnly = await uploadManifest(
+        manifestFor("evidence", "One more clarification.", [], {
+          disputeId: "0",
+        }),
+        a,
+        "evidence",
+        caseTarget,
+      );
+      assert.equal(textOnly.status, "linked");
+      const seen = await files.list(j, caseTarget);
+      for (const id of [note.id, textOnly.id, file.id])
+        assert.ok(seen.some((f) => f.id === id));
+      await assert.rejects(
+        fixture.db.query(
+          "UPDATE trustlayer.files SET filename='x.txt' WHERE id=$1",
+          [note.id],
+        ),
+        /Immutable file record/,
+      );
+    });
   });
   it("rejects duplicate reference associations for different file records", async () => {
     const first = await linkedDeliverable();

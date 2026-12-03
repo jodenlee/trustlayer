@@ -227,9 +227,19 @@ test.describe("persistent metadata and private attachments", () => {
     await page.getByRole("button", { name: "Upload privately" }).click();
     await expect(page.getByText(/Uploaded privately. SHA-256/)).toBeVisible();
     expect(state.writes).toEqual([]);
+    // The upload is attached to the submission automatically.
     await expect(
-      page.getByRole("button", { name: "Use this hash" }),
-    ).toBeVisible();
+      page.getByRole("list", { name: "Attached files" }),
+    ).toContainText("delivery.txt");
+    await page
+      .getByLabel("Submission notes")
+      .fill("Combined text and file submission.");
+    await page
+      .getByRole("button", { name: "Prepare submission", exact: true })
+      .click();
+    await expect(page.getByTestId("submission-prepared")).toContainText(
+      "1 attachment",
+    );
     await page
       .getByRole("button", { name: "Submit milestone", exact: true })
       .click();
@@ -238,19 +248,25 @@ test.describe("persistent metadata and private attachments", () => {
       .getByRole("button", { name: "Confirm in wallet" })
       .click();
     await expect.poll(() => state.writes).toContain("submitMilestone");
+    // The manifest and its committed attachment are linked together.
     await expect
       .poll(async () =>
         backend.service.db
-          .query("SELECT status FROM trustlayer.files")
-          .then((r) => r.rows[0]?.status),
+          .query("SELECT kind, status FROM trustlayer.files ORDER BY kind")
+          .then((r) => r.rows.map((x) => `${x.kind}:${x.status}`).join(",")),
       )
-      .toBe("linked");
+      .toBe("file:linked,manifest:linked");
     await page.reload();
-    await expect(page.getByText("Confirmed on-chain reference")).toBeVisible();
+    const record = page
+      .getByRole("article", { name: "Milestone submission" })
+      .first();
+    await expect(record).toContainText("Combined text and file submission.");
+    await expect(record.getByTestId("integrity")).toContainText(
+      "matches the fingerprint recorded on-chain",
+    );
     const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Download & verify" }).click();
-    await download;
-    await expect(page.getByText(/SHA-256 verified against/)).toBeVisible();
+    await record.getByRole("button", { name: "Download & verify" }).click();
+    expect((await download).suggestedFilename()).toBe("delivery.txt");
   });
   test("the client recovers and verifies a submitted PDF whose association failed, without a new transaction", async ({
     page,
@@ -296,7 +312,12 @@ test.describe("persistent metadata and private attachments", () => {
         }),
       }),
     );
-    await page.getByRole("button", { name: "Use this hash" }).click();
+    // A file-only submission: attach the staged PDF and prepare.
+    await page.getByRole("button", { name: "Attach to submission" }).click();
+    await page
+      .getByRole("button", { name: "Prepare submission", exact: true })
+      .click();
+    await expect(page.getByTestId("submission-prepared")).toBeVisible();
     await page
       .getByRole("button", { name: "Submit milestone", exact: true })
       .click();
@@ -308,32 +329,36 @@ test.describe("persistent metadata and private attachments", () => {
     // The freelancer page's own automatic recovery also hits the outage (once
     // per page), so the client is the one who completes it below.
     await expect(page.getByText(/File link not completed/)).toBeVisible();
-    expect(
-      (await backend.service.db.query("SELECT status FROM trustlayer.files"))
-        .rows[0].status,
-    ).toBe("ready");
+    const statuses = async () =>
+      (
+        await backend.service.db.query(
+          "SELECT kind, status, content_hash FROM trustlayer.files ORDER BY kind",
+        )
+      ).rows;
+    expect((await statuses()).map((r) => r.status)).toEqual(["ready", "ready"]);
     await page.unroute("**/api/files/*/associate**");
-    // The client opens the project: the submitted file is recovered from the
-    // original confirmed transaction and becomes downloadable and verified.
+    // The client opens the project: the submission and its attachment are
+    // recovered from the original confirmed transaction and verified.
     signer = clientKey;
     await switchAccount(page, clientKey.address);
-    await expect(page.getByTestId("file-state")).toContainText(
-      "Confirmed on-chain reference",
+    const record = page
+      .getByRole("article", { name: "Milestone submission" })
+      .first();
+    await expect(record.getByTestId("integrity")).toContainText(
+      "matches the fingerprint recorded on-chain",
     );
     await expect(
       page.getByText(/No new blockchain transaction was sent/),
     ).toBeVisible();
     const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Download & verify" }).click();
+    await record.getByRole("button", { name: "Download & verify" }).click();
     expect((await download).suggestedFilename()).toBe("delivery.pdf");
-    await expect(page.getByText(/SHA-256 verified against/)).toBeVisible();
-    const row = (
-      await backend.service.db.query(
-        "SELECT status, content_hash FROM trustlayer.files",
-      )
-    ).rows[0];
-    expect(row.status).toBe("linked");
-    expect(row.content_hash).toBe(sha256(pdf));
+    const rows = await statuses();
+    expect(rows.map((r) => `${r.kind}:${r.status}`)).toEqual([
+      "file:linked",
+      "manifest:linked",
+    ]);
+    expect(rows[0].content_hash).toBe(sha256(pdf));
     expect(state.writes.filter((w) => w === "submitMilestone")).toHaveLength(1);
     // Access persists after a full reload.
     await page.reload();
@@ -424,9 +449,20 @@ test.describe("persistent metadata and private attachments", () => {
     });
     await page.getByRole("button", { name: "Upload privately" }).click();
     await expect(page.getByText(/Off-chain evidence only/)).toBeVisible();
+    // Written evidence with the uploaded file attached, saved immediately.
+    await page
+      .getByLabel("Additional evidence")
+      .fill("Timeline: the export failed on 2 December.");
+    await page
+      .getByRole("button", { name: "Add evidence", exact: true })
+      .click();
+    await expect(page.getByText(/Added to the case/)).toBeVisible();
     expect(state.writes).toEqual([]);
     c!.advance(c!.cases[0].responseDeadline);
     await page.reload();
+    await expect(
+      page.getByRole("article", { name: "Additional evidence" }),
+    ).toContainText("export failed on 2 December");
     await expect(page.getByText("Off-chain case attachment")).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Upload privately" }),
@@ -482,18 +518,29 @@ test.describe("persistent metadata and private attachments", () => {
   }) => {
     await setup(page, baseURL!, "worker", false, true);
     await page.goto("/disputes/0");
-    await page.getByLabel("Select response file").setInputFiles({
+    const box = page.locator('[aria-label="Your response"]');
+    await box.getByLabel("Select response file").setInputFiles({
       name: "response.txt",
       mimeType: "text/plain",
       buffer: Buffer.from("Private counterparty response"),
     });
-    await page.getByRole("button", { name: "Upload privately" }).click();
-    await expect(page.getByText(/Uploaded privately. SHA-256/)).toBeVisible();
+    await box.getByRole("button", { name: "Upload privately" }).click();
+    await expect(box.getByText(/Uploaded privately. SHA-256/)).toBeVisible();
+    // A response with written text and a supporting file.
+    await box
+      .getByLabel("Your written response")
+      .fill("The attached log shows the export ran successfully.");
+    await box
+      .getByRole("button", { name: "Prepare response", exact: true })
+      .click();
+    await expect(box.getByTestId("submission-prepared")).toContainText(
+      "1 attachment",
+    );
     await page
-      .getByRole("button", { name: "Record response hash", exact: true })
+      .getByRole("button", { name: "Record response", exact: true })
       .click();
     const dialog = page.getByRole("dialog", {
-      name: "Record response hash",
+      name: "Record response",
       exact: true,
     });
     await dialog
@@ -502,13 +549,20 @@ test.describe("persistent metadata and private attachments", () => {
     await expect(
       dialog.getByRole("button", { name: "Confirmed", exact: true }),
     ).toBeVisible();
+    // The response manifest and its attachment are linked to the case.
     await expect
       .poll(() =>
         backend.service.db
-          .query("SELECT status FROM trustlayer.files")
-          .then((r) => r.rows[0]?.status),
+          .query(
+            "SELECT kind, status, dispute_id FROM trustlayer.files ORDER BY kind",
+          )
+          .then((r) =>
+            r.rows
+              .map((x) => `${x.kind}:${x.status}:${x.dispute_id}`)
+              .join(","),
+          ),
       )
-      .toBe("linked");
+      .toBe("file:linked:0,manifest:linked:0");
     expect(state.writes).toEqual(["respondToDispute"]);
   });
   test("an upload finishing after SIWE expiry unlocks retry without restoring stale private results", async ({

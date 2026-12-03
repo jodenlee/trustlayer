@@ -1,4 +1,6 @@
 "use client";
+import { SubmissionComposer } from "./submission-composer";
+import { projectLabel, rawIdLabel } from "@/lib/display-ids";
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, Check, LockKeyhole, RefreshCw } from "lucide-react";
@@ -30,9 +32,7 @@ import {
   CardHeading,
   Disclosure,
   EmptyState,
-  Field,
   Hash,
-  Input,
   KeyValue,
   LoadingRow,
   Notice,
@@ -437,7 +437,7 @@ export function ChainProjectDetail({ id }: { id: bigint }) {
             </>
           ) : undefined
         }
-        title={metadata?.title ?? `Project #${id}`}
+        title={metadata?.title ?? projectLabel(id)}
         description={
           metadata
             ? metadata.description
@@ -520,13 +520,6 @@ export function ChainProjectDetail({ id }: { id: bigint }) {
                             : undefined
                         }
                         canUpload={isCurrent && available.submit}
-                        onSelected={(file) => {
-                          setEvidence(file.content_hash);
-                          setSelectedFile({
-                            file,
-                            scope: deploymentScope(config.manifest),
-                          });
-                        }}
                       />
                     );
                     const hasEvidence =
@@ -579,23 +572,31 @@ export function ChainProjectDetail({ id }: { id: bigint }) {
                                   aria-label="Deliver milestone"
                                 >
                                   <h3>Deliver this milestone</h3>
-                                  {files}
-                                  <Field
-                                    id="submission-hash"
-                                    label="Deliverable fingerprint (SHA-256)"
-                                    hint="Filled in automatically after a private upload. Only this fingerprint is recorded publicly; never paste file contents."
-                                  >
-                                    <Input
-                                      id="submission-hash"
-                                      aria-describedby="submission-hash-hint"
-                                      spellCheck={false}
-                                      placeholder="0x followed by 64 hexadecimal characters"
-                                      value={evidence}
-                                      onChange={(e) =>
-                                        setEvidence(e.target.value.trim())
-                                      }
+                                  {config && (
+                                    <SubmissionComposer
+                                      key={`${deploymentScope(config.manifest)}:${account}:${index}`}
+                                      manifest={config.manifest}
+                                      projectId={id}
+                                      index={index}
+                                      category="deliverable"
+                                      textLabel="Submission notes"
+                                      textHint="Describe the completed work, add relevant links and explain how to review it. Private to you and the client; only a fingerprint goes on-chain."
+                                      canUpload
+                                      onPrepared={({ file }) => {
+                                        setEvidence(file.content_hash);
+                                        setSelectedFile({
+                                          file,
+                                          scope: deploymentScope(
+                                            config.manifest,
+                                          ),
+                                        });
+                                      }}
+                                      onCleared={() => {
+                                        setEvidence("");
+                                        setSelectedFile(undefined);
+                                      }}
                                     />
-                                  </Field>
+                                  )}
                                   <div className="button-row">
                                     <Button
                                       disabled={
@@ -838,7 +839,9 @@ export function ChainProjectDetail({ id }: { id: bigint }) {
             )}
           {action === "submit" && (
             <p className="small text-muted">
-              Fingerprint <Hash value={evidence} />
+              Commits your written notes and attachments by fingerprint{" "}
+              <Hash value={evidence} />. The content stays private; it can’t be
+              changed after confirmation.
             </p>
           )}
           {!sameReviewContext && (
@@ -850,7 +853,7 @@ export function ChainProjectDetail({ id }: { id: bigint }) {
             </Notice>
           )}
           <p className="small text-faint">
-            Project #{id.toString()} · Acting as{" "}
+            {projectLabel(id)} ({rawIdLabel(id)}) · Acting as{" "}
             {account ?? "your connected wallet"}
           </p>
           <Button
