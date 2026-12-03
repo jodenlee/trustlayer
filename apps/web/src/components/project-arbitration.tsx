@@ -20,6 +20,7 @@ import { Disclosure, Field, Input, KeyValue } from "./ui";
 import { Money } from "./money";
 import { useWorkflowInput } from "./workflow-provider";
 import { useState } from "react";
+import { Check } from "lucide-react";
 import { PrivateFiles, fileAssociationUrl } from "./private-files";
 import { backendRequest } from "@/lib/auth-client";
 import type { FileRecord } from "@/lib/files";
@@ -91,7 +92,9 @@ export function ProjectArbitration({
             {
               label: "Approved for disputes",
               value: <Money amount={view.allowance} />,
+              testId: "dispute-allowance",
             },
+            { label: "Dispute fee", value: <Money amount={DISPUTE_FEE} /> },
           ]}
         />
         <PrivateFiles
@@ -127,11 +130,45 @@ export function ProjectArbitration({
             Insufficient mUSD: the opener needs 15 mUSD to pay the fee.
           </p>
         )}
+        <p className="small text-muted">
+          Two separate confirmations: approval lets the dispute contract take
+          exactly 15 mUSD; opening pays it.
+        </p>
         <div className="button-row">
+          {approval ? (
+            <ReviewedAction
+              title="Approve 15 mUSD dispute fee"
+              disabled={
+                read.isFetching ||
+                view.balance < DISPUTE_FEE ||
+                !validEvidenceHash(evidence)
+              }
+              details={{
+                projectId: project.id,
+                milestoneIndex: index,
+                amount: DISPUTE_FEE,
+              }}
+              submit={(context) =>
+                openMilestoneDispute(context, project.id, index, evidence, true)
+              }
+            >
+              <p>
+                Allow the dispute contract to take exactly 15 mUSD. This doesn’t
+                open the dispute or move any mUSD yet; once it’s confirmed,
+                review opening separately.
+              </p>
+            </ReviewedAction>
+          ) : (
+            <span className="chip" data-testid="dispute-fee-approved">
+              <Check size={12} aria-hidden="true" /> 15 mUSD approved
+            </span>
+          )}
           <ReviewedAction
-            title={approval ? "Approve 15 mUSD dispute fee" : "Open dispute"}
+            title="Open dispute"
+            variant={approval ? "secondary" : "primary"}
             disabled={
               read.isFetching ||
+              approval ||
               view.balance < DISPUTE_FEE ||
               !validEvidenceHash(evidence)
             }
@@ -141,61 +178,49 @@ export function ProjectArbitration({
               amount: DISPUTE_FEE,
             }}
             submit={(context) =>
-              openMilestoneDispute(
-                context,
+              openMilestoneDispute(context, project.id, index, evidence)
+            }
+            onConfirmed={async (receipt, context) => {
+              const mined = await localClient.getTransactionReceipt({
+                hash: receipt.transactionHash,
+              });
+              const id = openedDisputeFromReceipt(
+                mined.logs,
+                context.contracts.DisputeArbitration.address,
                 project.id,
                 index,
-                evidence,
-                approval,
-              )
-            }
-            onConfirmed={
-              approval
-                ? undefined
-                : async (receipt, context) => {
-                    const mined = await localClient.getTransactionReceipt({
-                      hash: receipt.transactionHash,
-                    });
-                    const id = openedDisputeFromReceipt(
-                      mined.logs,
-                      context.contracts.DisputeArbitration.address,
-                      project.id,
-                      index,
-                      context.account,
-                    );
-                    if (
-                      attachment?.scope === deploymentScope(context.manifest) &&
-                      attachment.file.content_hash === evidence.toLowerCase() &&
-                      attachment.file.project_id === String(project.id) &&
-                      attachment.file.milestone_index === index &&
-                      attachment.file.uploader === context.account.toLowerCase()
-                    ) {
-                      try {
-                        await backendRequest(
-                          fileAssociationUrl(
-                            context.manifest,
-                            attachment.file.id,
-                          ),
-                          "POST",
-                          {
-                            transactionHash: receipt.transactionHash,
-                            disputeId: String(id),
-                          },
-                        );
-                      } catch {
-                        toast(
-                          "Dispute confirmed on-chain. Private evidence association needs a separate retry using this receipt; do not open another dispute.",
-                        );
-                      }
-                    }
-                    router.push(`/disputes/${id}`);
-                  }
-            }
+                context.account,
+              );
+              if (
+                attachment?.scope === deploymentScope(context.manifest) &&
+                attachment.file.content_hash === evidence.toLowerCase() &&
+                attachment.file.project_id === String(project.id) &&
+                attachment.file.milestone_index === index &&
+                attachment.file.uploader === context.account.toLowerCase()
+              ) {
+                try {
+                  await backendRequest(
+                    fileAssociationUrl(context.manifest, attachment.file.id),
+                    "POST",
+                    {
+                      transactionHash: receipt.transactionHash,
+                      disputeId: String(id),
+                    },
+                  );
+                } catch {
+                  toast(
+                    "Dispute confirmed on-chain. Private evidence association needs a separate retry using this receipt; do not open another dispute.",
+                  );
+                }
+              }
+              router.push(`/disputes/${id}`);
+            }}
           >
             <p>
-              {approval
-                ? "Allow the dispute contract to take exactly 15 mUSD. This doesn’t open the dispute yet; once it’s confirmed, review opening separately."
-                : "Pay the 15 mUSD fee and open the case. The milestone is frozen and three jurors are assigned in the same transaction; if three eligible jurors aren’t available, the transaction fails and no fee is taken."}
+              Pay the 15 mUSD fee and open the case. The milestone is frozen and
+              three jurors are assigned in the same transaction; if three
+              eligible jurors aren’t available, the transaction fails and no fee
+              is taken.
             </p>
             <p className="mt-3 small">
               Project #{project.id.toString()} · Milestone {index + 1}. After

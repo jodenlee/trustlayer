@@ -1275,6 +1275,31 @@ a.row-title:hover {
 .action-box h3 {
   font-size: 13.5px;
 }
+.input-action {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.input-action > input {
+  flex: 1;
+  min-width: 0;
+}
+.requirements {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.requirements li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.requirements .met {
+  color: var(--success);
+}
+.requirements .unmet {
+  color: var(--text-2);
+}
 .breakdown {
   display: grid;
   gap: 4px;

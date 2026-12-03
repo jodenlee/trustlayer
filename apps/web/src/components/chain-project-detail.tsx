@@ -291,6 +291,11 @@ export function ChainProjectDetail({ id }: { id: bigint }) {
               {
                 label: "Approved for escrow",
                 value: <Money amount={view.allowance} />,
+                testId: "escrow-allowance",
+              },
+              {
+                label: "Needed to fund",
+                value: <Money amount={project.total} />,
               },
             ]}
           />

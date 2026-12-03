@@ -19,22 +19,16 @@ import {
 import { Money } from "./money";
 import { ReviewedAction } from "./reviewed-action";
 import { ChainDisputes } from "./chain-disputes";
+import { StakePanel } from "./stake-panel";
 import { useWorkflowInput } from "./workflow-provider";
 
 export function ChainJuror() {
   const read = useJuror();
-  const [deposit, setDeposit] = useWorkflowInput(
-    read.deployment.data?.manifest,
-    read.deployment.address,
-    "stake-deposit",
-    "100",
-  );
   const [withdraw, setWithdraw] = useWorkflowInput(
     read.deployment.data?.manifest,
     read.deployment.address,
     "stake-withdrawal",
   );
-  const amount = parseMUSD(deposit);
   const withdrawal = parseMUSD(withdraw);
   const view = read.view;
   return (
@@ -130,72 +124,12 @@ export function ChainJuror() {
               </div>
             ) : (
               <div className="grid-2">
-                <Card label="Add stake">
-                  <CardHeading
-                    title="Add stake"
-                    description={
-                      <>
-                        Wallet balance <Money amount={view.balance} />
-                      </>
-                    }
-                  />
-                  <CardBody className="stack-sm">
-                    <Field
-                      id="stake-deposit"
-                      label="Deposit amount (mUSD)"
-                      hint="Up to six decimal places. Approval and deposit are two separate confirmations."
-                    >
-                      <Input
-                        id="stake-deposit"
-                        inputMode="decimal"
-                        value={deposit}
-                        onChange={(e) => setDeposit(e.target.value)}
-                      />
-                    </Field>
-                    {amount === null ? (
-                      <p className="small text-muted">
-                        Enter a positive amount with at most six decimal places.
-                      </p>
-                    ) : amount > view.balance ? (
-                      <p role="alert" className="form-error">
-                        Insufficient mUSD balance for this deposit.
-                      </p>
-                    ) : null}
-                    <div className="button-row">
-                      <ReviewedAction
-                        title={
-                          amount !== null && view.allowance >= amount
-                            ? "Deposit stake"
-                            : "Approve exact stake allowance"
-                        }
-                        disabled={
-                          read.isFetching ||
-                          amount === null ||
-                          amount > view.balance
-                        }
-                        details={{ amount: amount ?? undefined }}
-                        submit={(context) =>
-                          executeJurorAction(
-                            context,
-                            amount !== null && view.allowance >= amount
-                              ? "deposit"
-                              : "approveStake",
-                            amount!,
-                          )
-                        }
-                      >
-                        <p>
-                          {amount !== null && view.allowance >= amount
-                            ? "Deposit your approved mUSD as juror stake. At least 100 mUSD available is needed for each new assignment."
-                            : "Allow the juror registry to take exactly this amount. This doesn’t deposit anything yet; once it’s confirmed, review the deposit separately."}
-                        </p>
-                        <p className="mt-3">
-                          Amount <Money amount={amount ?? 0n} />
-                        </p>
-                      </ReviewedAction>
-                    </div>
-                  </CardBody>
-                </Card>
+                <StakePanel
+                  view={view}
+                  busy={read.isFetching}
+                  manifest={read.deployment.data?.manifest}
+                  address={read.deployment.address}
+                />
                 <Card label="Withdraw stake">
                   <CardHeading
                     title="Withdraw stake"

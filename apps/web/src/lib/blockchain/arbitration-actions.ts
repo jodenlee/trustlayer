@@ -11,6 +11,7 @@ import {
   caseActions,
 } from "./arbitration";
 import { parseMUSD } from "../format";
+import { allowanceStep, depositCheck, invalidAllowance } from "./allowance";
 
 const fail = (message: string): never => {
   throw new IntegrationError("unknown", message);
@@ -173,7 +174,14 @@ export async function executeCaseAction(
     client,
   );
 }
-export type JurorAction = "register" | "approveStake" | "deposit" | "withdraw";
+export type JurorAction =
+  | "register"
+  /** Set the exact total stake allowance (0 revokes). */
+  | "setStakeAllowance"
+  /** Compatibility alias of setStakeAllowance used by scripts and tests. */
+  | "approveStake"
+  | "deposit"
+  | "withdraw";
 export async function executeJurorAction(
   context: ProtocolWriteContext,
   kind: JurorAction,
@@ -195,6 +203,34 @@ export async function executeJurorAction(
     );
   }
   if (!info.registered) fail("Register this wallet as a juror first.");
+  if (kind === "setStakeAllowance" || kind === "approveStake") {
+    const invalid = invalidAllowance(amount);
+    if (invalid) fail(invalid);
+    // Fresh on-chain allowance, never the value shown when the review opened.
+    const current = await client.readContract({
+      ...context.contracts.MockUSD,
+      functionName: "allowance",
+      args: [context.account, target.address],
+    });
+    const step = allowanceStep(current, amount);
+    if (step.kind === "unchanged")
+      fail(
+        "Your stake allowance already equals this amount. Depositing is a separate action.",
+      );
+    if (step.kind === "reset")
+      fail(
+        "An allowance is already approved. Reset it to zero and wait for confirmation before approving a different amount.",
+      );
+    return sendChecked(
+      context,
+      {
+        ...context.contracts.MockUSD,
+        functionName: "approve",
+        args: [target.address, amount],
+      },
+      client,
+    );
+  }
   if (amount <= 0n || amount > (1n << 256n) - 1n)
     fail("Enter a positive mUSD amount within uint256.");
   if (kind === "withdraw") {
@@ -220,26 +256,12 @@ export async function executeJurorAction(
       args: [context.account, target.address],
     }),
   ]);
-  if (balance < amount)
+  const check = depositCheck(amount, balance, allowance);
+  if (!check.balanceOk)
     fail("Insufficient mUSD balance for this stake deposit.");
-  if (kind === "approveStake") {
-    if (allowance >= amount)
-      fail(
-        "The stake allowance is already sufficient. Deposit is a separate action.",
-      );
-    return sendChecked(
-      context,
-      {
-        ...context.contracts.MockUSD,
-        functionName: "approve",
-        args: [target.address, amount],
-      },
-      client,
-    );
-  }
-  if (allowance < amount)
+  if (!check.allowanceOk)
     fail(
-      "Approve the stake amount and wait for confirmation before depositing.",
+      "Your approved stake allowance is lower than this amount. Deposit less, or update the allowance and wait for confirmation first.",
     );
   return sendChecked(
     context,

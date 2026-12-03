@@ -388,7 +388,7 @@ test("deposits need balance and confirmed registry allowance", async () => {
   const f = fixture();
   await assert.rejects(
     executeJurorAction(f.context, "deposit", 100n * unit, f.client),
-    /Approve the stake amount/,
+    /approved stake allowance is lower than this amount/,
   );
   const p = fixture({ balance: 1n });
   await assert.rejects(
@@ -621,4 +621,81 @@ test("dense protocol history fails explicitly rather than returning a truncated 
     readHistoryPage(client, f.contracts, jurorA, [0n], 1n, undefined, [0n]),
     /too dense/,
   );
+});
+test("stake allowance: exact approval from zero, never unlimited, never deposits", async () => {
+  const f = fixture();
+  await executeJurorAction(
+    f.context,
+    "setStakeAllowance",
+    250n * unit,
+    f.client,
+  );
+  assert.equal(f.sent.length, 1);
+  assert.equal(f.sent[0].functionName, "approve");
+  assert.deepEqual(f.sent[0].args, [
+    f.contracts.JurorRegistry.address,
+    250n * unit,
+  ]);
+  const u = fixture();
+  await assert.rejects(
+    executeJurorAction(
+      u.context,
+      "setStakeAllowance",
+      (1n << 256n) - 1n,
+      u.client,
+    ),
+    /Unlimited approvals are not allowed/,
+  );
+  assert.equal(u.sent.length, 0);
+});
+test("stake allowance: a different non-zero total requires a confirmed reset to zero", async () => {
+  // Fresh on-chain allowance is 100: replacing it with 150 directly is refused.
+  const f = fixture({ allowance: 100n * unit });
+  await assert.rejects(
+    executeJurorAction(f.context, "setStakeAllowance", 150n * unit, f.client),
+    /Reset it to zero and wait for confirmation/,
+  );
+  // The compatibility alias follows the same rule.
+  await assert.rejects(
+    executeJurorAction(f.context, "approveStake", 150n * unit, f.client),
+    /Reset it to zero/,
+  );
+  assert.equal(f.sent.length, 0);
+  // Resetting (or revoking) sets exactly zero.
+  await executeJurorAction(f.context, "setStakeAllowance", 0n, f.client);
+  assert.deepEqual(f.sent[0].args, [f.contracts.JurorRegistry.address, 0n]);
+  // Re-approving the same total is a no-op error, not a duplicate transaction.
+  const same = fixture({ allowance: 100n * unit });
+  await assert.rejects(
+    executeJurorAction(
+      same.context,
+      "setStakeAllowance",
+      100n * unit,
+      same.client,
+    ),
+    /already equals this amount/,
+  );
+  // Revoking an already-zero allowance is likewise refused.
+  const zero = fixture();
+  await assert.rejects(
+    executeJurorAction(zero.context, "setStakeAllowance", 0n, zero.client),
+    /already equals/,
+  );
+});
+test("partial deposits use an existing allowance; over-allowance and over-balance are refused", async () => {
+  const f = fixture({ allowance: 100n * unit, balance: 1000n * unit });
+  await executeJurorAction(f.context, "deposit", 40n * unit, f.client);
+  assert.equal(f.sent[0].functionName, "depositStake");
+  assert.deepEqual(f.sent[0].args, [40n * unit]);
+  const over = fixture({ allowance: 100n * unit, balance: 1000n * unit });
+  await assert.rejects(
+    executeJurorAction(over.context, "deposit", 100n * unit + 1n, over.client),
+    /approved stake allowance is lower/,
+  );
+  const poor = fixture({ allowance: 500n * unit, balance: 50n * unit });
+  await assert.rejects(
+    executeJurorAction(poor.context, "deposit", 60n * unit, poor.client),
+    /Insufficient mUSD balance/,
+  );
+  assert.equal(over.sent.length + poor.sent.length, 0);
 });
