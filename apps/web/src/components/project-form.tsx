@@ -1,4 +1,5 @@
 "use client";
+import { projectLabel } from "@/lib/display-ids";
 import { networkLabel } from "@/lib/blockchain/network";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
@@ -190,9 +191,9 @@ export function ProjectForm() {
     toast(
       auth.session
         ? synchronized
-          ? `Project #${id} created on-chain. Metadata synchronized. Funding is a separate step.`
-          : `Project #${id} created on-chain. Metadata not synchronized; retry in Project metadata. Do not create another project.`
-        : `Project #${id} created. Funding is a separate step.`,
+          ? `${projectLabel(id)} created on-chain. Metadata synchronized. Funding is a separate step.`
+          : `${projectLabel(id)} created on-chain. Metadata not synchronized; retry in Project metadata. Do not create another project.`
+        : `${projectLabel(id)} created. Funding is a separate step.`,
     );
     setReview(false);
     router.push(`/projects/${id}`);

@@ -356,7 +356,7 @@ test("creation confirms receipt project ID and labels metadata as session-only",
   expect(state.projects[0].state).toBe(0);
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Project #0", exact: true }),
+    page.getByRole("heading", { name: "Project #1", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText("No saved description for this project."),

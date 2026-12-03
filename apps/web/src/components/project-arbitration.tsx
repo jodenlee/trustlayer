@@ -1,4 +1,5 @@
 "use client";
+import { disputeLabel, projectLabel } from "@/lib/display-ids";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useOpening } from "@/lib/blockchain/hooks/use-arbitration";
@@ -64,7 +65,7 @@ export function ProjectArbitration({
     return (
       <p className="small">
         <Link className="text-link" href={`/disputes/${view.existing[1]}`}>
-          View on-chain dispute #{view.existing[1].toString()}
+          View {disputeLabel(view.existing[1])}
         </Link>
       </p>
     );
@@ -223,9 +224,9 @@ export function ProjectArbitration({
               is taken.
             </p>
             <p className="mt-3 small">
-              Project #{project.id.toString()} · Milestone {index + 1}. After
-              the case closes, the fee pays three jurors 4 mUSD each and 3 mUSD
-              to the protocol treasury.
+              {projectLabel(project.id)} · Milestone {index + 1}. After the case
+              closes, the fee pays three jurors 4 mUSD each and 3 mUSD to the
+              protocol treasury.
             </p>
           </ReviewedAction>
         </div>

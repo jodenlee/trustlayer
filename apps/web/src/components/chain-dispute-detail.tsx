@@ -1,4 +1,5 @@
 "use client";
+import { disputeLabel, projectLabel } from "@/lib/display-ids";
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, RefreshCw } from "lucide-react";
@@ -70,7 +71,7 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
           <ArrowLeft size={14} aria-hidden="true" />
           Disputes
         </Link>
-        <PageHeading title={`Dispute #${id}`} />
+        <PageHeading title={disputeLabel(id)} />
         <Card>
           <EmptyState
             title={
@@ -170,12 +171,12 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
             </span>
           </>
         }
-        title={`Dispute #${id}`}
+        title={disputeLabel(id)}
         description={
           <>
             Milestone {Number(d.milestoneIndex) + 1} of{" "}
             <Link className="text-link" href={`/projects/${d.projectId}`}>
-              Project #{d.projectId.toString()}
+              {projectLabel(d.projectId)}
             </Link>{" "}
             · <Money amount={d.milestoneAmount} />{" "}
             {d.status === 2 ? "settled" : "frozen"}

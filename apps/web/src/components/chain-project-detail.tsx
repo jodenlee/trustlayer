@@ -1,4 +1,5 @@
 "use client";
+import { projectLabel, rawIdLabel } from "@/lib/display-ids";
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, Check, LockKeyhole, RefreshCw } from "lucide-react";
@@ -437,7 +438,7 @@ export function ChainProjectDetail({ id }: { id: bigint }) {
             </>
           ) : undefined
         }
-        title={metadata?.title ?? `Project #${id}`}
+        title={metadata?.title ?? projectLabel(id)}
         description={
           metadata
             ? metadata.description
@@ -850,7 +851,7 @@ export function ChainProjectDetail({ id }: { id: bigint }) {
             </Notice>
           )}
           <p className="small text-faint">
-            Project #{id.toString()} · Acting as{" "}
+            {projectLabel(id)} ({rawIdLabel(id)}) · Acting as{" "}
             {account ?? "your connected wallet"}
           </p>
           <Button

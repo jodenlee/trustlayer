@@ -163,7 +163,7 @@ test("a receipt timeout is not a failure: rechecking recovers the same project o
   await expect(page).toHaveURL(/\/projects\/0$/);
   await expect(
     page.getByText(
-      "Project #0 created on-chain. Metadata synchronized. Funding is a separate step.",
+      "Project #1 created on-chain. Metadata synchronized. Funding is a separate step.",
       { exact: true },
     ),
   ).toBeVisible();

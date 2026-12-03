@@ -67,12 +67,12 @@ for (const actor of [accountA, accountB])
     expect(state.writes).toEqual(["approve", "openDispute"]);
     await page
       .getByRole("main")
-      .getByRole("link", { name: "Project #0", exact: true })
+      .getByRole("link", { name: "Project #1", exact: true })
       .first()
       .click();
     await expect(page.getByText("Disputed", { exact: true })).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "View on-chain dispute #0" }),
+      page.getByRole("link", { name: "View Dispute #1" }),
     ).toBeVisible();
     await expect(
       page.getByRole("button", {
@@ -187,7 +187,7 @@ test("locked assignment collateral cannot be withdrawn and links to the assigned
     page.getByText("Withdrawal exceeds unlocked stake.", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Dispute #0", exact: true }),
+    page.getByRole("link", { name: "Dispute #1", exact: true }),
   ).toBeVisible();
   expect(state.writes).toEqual([]);
   expect(
@@ -343,14 +343,14 @@ test("discovery includes a juror and removes unrelated cases after wallet switch
   const state = arbitrationRpc({ opened: true });
   await open(page, state, "/disputes", jurorA);
   await expect(
-    page.getByRole("link", { name: "Dispute #0", exact: true }),
+    page.getByRole("link", { name: "Dispute #1", exact: true }),
   ).toBeVisible();
   await switchAccount(page, outsider);
   await expect(
     page.getByRole("heading", { name: "No disputes", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Dispute #0", exact: true }),
+    page.getByRole("link", { name: "Dispute #1", exact: true }),
   ).toHaveCount(0);
 });
 for (const kind of ["rejected", "reverted", "RPC"] as const)
