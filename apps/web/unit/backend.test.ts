@@ -2,6 +2,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import type { PublicClient } from "viem";
+import { parseSiweMessage } from "viem/siwe";
 import { testDatabase } from "../test-support/database";
 import { fixtureManifest } from "../test-support/protocol";
 import { chainAuthority } from "../src/lib/server/chain";
@@ -920,5 +921,162 @@ describe("Phase 4A PostgreSQL, SIWE and API", { concurrency: false }, () => {
       platformClientIp(req({ "x-forwarded-for": "1.2.3.4" })),
       undefined,
     );
+  });
+  describe("production domain migration", () => {
+    const prod = "https://trustlayer-escrow.vercel.app";
+    const previous = "https://trustlayer-sepolia.vercel.app";
+    const prodService = () =>
+      new BackendService(fixture.db, prod, authority, () => now);
+    const prodApi = () =>
+      createApi({ service: prodService, origin: () => prod, secure: true });
+    const post = (
+      path: string,
+      requestOrigin: string | null,
+      body: unknown,
+      extra: Record<string, string> = {},
+    ) =>
+      new Request(`${prod}${path}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(requestOrigin === null ? {} : { origin: requestOrigin }),
+          ...extra,
+        },
+        body: JSON.stringify(body),
+      });
+    it("accepts the configured production origin and binds SIWE to its domain", async () => {
+      const api = prodApi();
+      const nonce = await api(
+        "nonce",
+        post(
+          "/api/auth/nonce",
+          prod,
+          { address: walletA, chainId: 31337 },
+          { "sec-fetch-site": "same-origin" },
+        ),
+      );
+      assert.equal(nonce.status, 200);
+      const { message } = (await nonce.json()) as { message: string };
+      const fields = parseSiweMessage(message);
+      assert.equal(fields.domain, "trustlayer-escrow.vercel.app");
+      assert.equal(fields.uri, prod);
+      const setChallenge = nonce.headers.get("set-cookie") ?? "";
+      assert.match(
+        setChallenge,
+        /^__Host-tl_challenge=[^;]+; Path=\/; HttpOnly; SameSite=Strict; Max-Age=\d+; Secure$/,
+      );
+      const challenge = /^__Host-tl_challenge=([^;]+)/.exec(setChallenge)![1];
+      const verified = await api(
+        "verify",
+        post(
+          "/api/auth/verify",
+          prod,
+          { message, signature: await a.signMessage({ message }) },
+          { cookie: `__Host-tl_challenge=${challenge}` },
+        ),
+      );
+      assert.equal(verified.status, 200);
+      assert.equal(
+        ((await verified.json()) as { session: { address: string } }).session
+          .address,
+        walletA,
+      );
+      assert.match(
+        verified.headers.get("set-cookie") ?? "",
+        /__Host-tl_session=[^;]+; Path=\/; HttpOnly; SameSite=Strict; Max-Age=\d+; Secure/,
+      );
+    });
+    it("rejects the previous domain and every unapproved origin before any work", async () => {
+      const api = prodApi();
+      const cases: [string | null, string | undefined][] = [
+        [previous, undefined],
+        [`${prod}/`, undefined],
+        ["http://trustlayer-escrow.vercel.app", undefined],
+        ["https://trustlayer-escrow.vercel.app.evil.example", undefined],
+        ["https://trustlayer-escrow-git-main-team.vercel.app", undefined],
+        ["https://evil.example", undefined],
+        ["null", undefined],
+        [null, undefined],
+        [prod, "cross-site"],
+      ];
+      for (const [requestOrigin, site] of cases)
+        for (const endpoint of ["nonce", "verify"] as const) {
+          const r = await api(
+            endpoint,
+            post(
+              `/api/auth/${endpoint}`,
+              requestOrigin,
+              { address: walletA, chainId: 31337 },
+              site ? { "sec-fetch-site": site } : {},
+            ),
+          );
+          assert.equal(r.status, 403, `${requestOrigin} ${site ?? ""}`);
+          assert.equal(
+            ((await r.json()) as { error: { code: string } }).error.code,
+            "origin_rejected",
+          );
+        }
+      // Rejected before rate limiting, nonce creation or any other write.
+      for (const table of ["auth_rate_limits", "auth_nonces"]) {
+        const { rows } = await fixture.db.query<{ n: number }>(
+          `SELECT count(*)::int n FROM trustlayer.${table}`,
+        );
+        assert.equal(rows[0].n, 0, table);
+      }
+    });
+    it("a sign-in message issued for the previous domain cannot sign in on the new one", async () => {
+      const old = new BackendService(
+        fixture.db,
+        previous,
+        authority,
+        () => now,
+      );
+      const c = await old.nonce(walletA);
+      assert.equal(
+        parseSiweMessage(c.message).domain,
+        "trustlayer-sepolia.vercel.app",
+      );
+      await assert.rejects(
+        prodService().verify(
+          c.message,
+          await a.signMessage({ message: c.message }),
+          c.challenge,
+        ),
+        (e) => e instanceof ApiError && e.code === "invalid_message",
+      );
+    });
+    it("validates AUTH_ORIGIN exactly in production and keeps the local default", () => {
+      const production = { NODE_ENV: "production" };
+      assert.equal(authOrigin({ ...production, AUTH_ORIGIN: prod }), prod);
+      for (const bad of [
+        `${prod}/`,
+        ` ${prod}`,
+        `${prod}/sign-in`,
+        "http://trustlayer-escrow.vercel.app",
+        "https://*.vercel.app",
+        "trustlayer-escrow.vercel.app",
+        "",
+      ])
+        assert.throws(
+          () => authOrigin({ ...production, AUTH_ORIGIN: bad }),
+          ApiError,
+          bad,
+        );
+      assert.throws(() => authOrigin(production), ApiError);
+      // Local Anvil development keeps its HTTP loopback default.
+      assert.equal(authOrigin({}), "http://127.0.0.1:3000");
+    });
+    it("local loopback authentication remains functional", async () => {
+      const login = await signIn();
+      assert.equal(
+        parseSiweMessage(login.challenge.message).domain,
+        "127.0.0.1:3000",
+      );
+      const r = await api(
+        "profile",
+        request("PATCH", { displayName: "Local" }, login.token),
+      );
+      assert.equal(r.status, 200);
+    });
   });
 });

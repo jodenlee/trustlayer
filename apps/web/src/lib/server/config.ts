@@ -13,6 +13,11 @@ export function authOrigin(
       url.origin !== value ||
       url.username ||
       url.password ||
+      // A literal host only: "*" and other non-DNS characters are accepted by
+      // the URL parser but could never match a browser Origin.
+      !/^(\[[0-9a-f:.]+\]|[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*)$/.test(
+        url.hostname,
+      ) ||
       (url.protocol !== "https:" &&
         !(
           url.protocol === "http:" &&

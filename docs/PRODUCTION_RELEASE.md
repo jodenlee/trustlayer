@@ -75,7 +75,7 @@ Sepolia ◄──────────── server RPC (authorization reads)
 | Build command | `npm run build` (from `apps/web/vercel.json`) |
 | Output directory | default (`.next`) |
 | Node.js version | 22.x (Project → Settings → Build and Deployment) |
-| Production domain | `https://trustlayer-sepolia.vercel.app` |
+| Production domain | `https://trustlayer-escrow.vercel.app` (the previous `https://trustlayer-sepolia.vercel.app` 301-redirects to it) |
 | Production branch | `main`, or whichever branch you merge the release into |
 
 Recommended, done manually in the Vercel dashboard:
@@ -92,7 +92,7 @@ Enter these in Project → Settings → Environment Variables, scoped to **Produ
 | `NEXT_PUBLIC_TRUSTLAYER_CHAIN_ID` | public | `11155111` |
 | `NEXT_PUBLIC_TRUSTLAYER_RPC_URL` | public | HTTPS, credential-free (`ethereum-sepolia-rpc.publicnode.com`) |
 | `TRUSTLAYER_SERVER_RPC_URL` | **secret** | HTTPS provider URL containing a key (Alchemy); server-only |
-| `AUTH_ORIGIN` | server | exactly `https://trustlayer-sepolia.vercel.app` |
+| `AUTH_ORIGIN` | server | exactly `https://trustlayer-escrow.vercel.app` |
 | `DATABASE_URL` | **secret** | `trustlayer_app` login, Supabase transaction pooler port `6543`, no `ssl*` query parameters |
 | `DATABASE_CA_CERT` | **secret** | Supabase CA as PEM text |
 | `SUPABASE_URL` | server | project URL |
@@ -163,7 +163,7 @@ Then, in Vercel:
 
 ## 6. Production smoke test (about 15 minutes, no transactions)
 
-1. Open `https://trustlayer-sepolia.vercel.app`. You are redirected to `/sign-in`. The header shows "Sepolia testnet · MockUSD has no real value".
+1. Open `https://trustlayer-escrow.vercel.app`. You are redirected to `/sign-in`. The header shows "Sepolia testnet · MockUSD has no real value".
 2. Check the response headers (DevTools → Network): HSTS, `X-Frame-Options: DENY`, a CSP with `frame-ancestors 'none'`, and no `X-Powered-By`.
 3. `GET /api/auth/session` returns `{"configured":true,"session":null}`. If it returns 503, check `DATABASE_URL` and the CA.
 4. Connect MetaMask on another network. The app asks you to switch to Sepolia and makes no reads until you do.
@@ -275,13 +275,32 @@ Treasury `availableRevenue` ends at 1 + 1 + 3 = 5 mUSD. Re-run `npm run sepolia:
 | Build fails with "11155111.json is missing or invalid" | The manifest was not committed or was edited. Restore the committed file; never hand-edit it. |
 | Build fails with `Can't resolve 'viem'` | The install command is not `npm ci --install-links`, or the Root Directory is wrong. |
 | `/api/*` returns 503 `backend_unavailable` | Database or RPC unreachable. Check `DATABASE_URL` (port 6543, no `sslmode`), `DATABASE_CA_CERT`, `TRUSTLAYER_SERVER_RPC_URL`, and the Supabase and Alchemy status pages. |
-| Sign-in says the origin was rejected | `AUTH_ORIGIN` does not exactly equal the browser origin. Check for a missing `https://`, a trailing slash or a custom domain. |
+| Sign-in says "Request origin is not allowed." | The **running** deployment's `AUTH_ORIGIN` does not exactly equal the browser origin. Run `npm run sepolia:origin-check` (§8.1). Vercel's function logs show `TrustLayer request origin rejected` with the received and expected origins. |
 | 409 `deployment_changed` | The browser is loading an old build or manifest. Hard refresh. |
 | "Deployment validation failed" in the browser | The browser RPC returned a different chain or block. Check `NEXT_PUBLIC_TRUSTLAYER_RPC_URL` and MetaMask's network. |
 | 429 "this network" / "this wallet" | App rate limit (§9). Wait 5 minutes. |
 | Upload 413 or "hosting upload limit" | The file is over 4 MiB. Use a smaller file. |
 | Transaction shows "unconfirmed" | Confirmation could not be established. Check the hash on Etherscan before retrying; never resend blindly. A second write is blocked while one is pending. |
 | Activity history error (not empty) | The RPC is rate-limiting. Retry; this is never reported as "no history". |
+
+### 8.1 Changing the production domain
+
+`AUTH_ORIGIN` is a server **runtime** variable. Vercel snapshots environment variables into each deployment when it is created, so editing a variable changes nothing until a **new** production deployment is serving the domain. SIWE messages are bound to the origin's host, so a sign-in message issued under the old domain can never be used on the new one.
+
+1. Vercel → Settings → Domains: add the new domain, then set the old one to redirect (301) to it.
+2. Vercel → Settings → Environment Variables:
+   - Edit the **Production** `AUTH_ORIGIN` to the exact new origin (`https://…`, no trailing slash, no path, no wildcard).
+   - Check that there is exactly one `AUTH_ORIGIN` entry that includes Production, and no team-level shared variable that also sets it.
+3. Create a **new** production deployment, with *Use existing Build Cache* unchecked, and make sure it is the one assigned to the domain. For example, Deployments → latest Production → ⋯ → Redeploy (target Production), or push a commit to the production branch. Promoting or instantly rolling back to an *older* deployment restores that deployment's old `AUTH_ORIGIN`.
+4. Update `AUTH_ORIGIN` in the local hosted env file (`sepolia.env`) and verify read-only:
+
+   ```powershell
+   $env:TRUSTLAYER_WEB_ENV_FILE='sepolia.env'
+   npm.cmd run sepolia:origin-check -- --previous https://old-domain.example
+   ```
+
+   This expects three results: the new origin is accepted (it stops at 401 "unauthenticated"), an unrelated origin and the previous origin are rejected (403), and the old domain redirects. It sends no cookies, signatures or transactions and writes nothing.
+5. Sign in with MetaMask. The signature request must name the new domain. Existing sessions on the old domain end; users sign in again.
 
 **Rollback.**
 

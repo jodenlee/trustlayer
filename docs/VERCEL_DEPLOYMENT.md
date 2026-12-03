@@ -44,7 +44,7 @@ Set these for the **Production** environment only (see §8 on previews). Mark se
 | `NEXT_PUBLIC_TRUSTLAYER_CHAIN_ID` | yes      | **public** (inlined at build)    | `11155111`. Must also be available at build time; Vercel exposes env vars to builds by default.                                                                                                                                             |
 | `NEXT_PUBLIC_TRUSTLAYER_RPC_URL` | yes      | **public** (shipped to browsers) | HTTPS, credential-free, or a provider key restricted to the site origin. Never a private key-bearing URL.                                                                                                                                   |
 | `TRUSTLAYER_SERVER_RPC_URL`      | recommended | server secret                 | Provider URL used for server authorization reads; may contain a key. Falls back to the public RPC.                                                                                                                                         |
-| `AUTH_ORIGIN`                    | yes      | server                           | Exact production origin, e.g. `https://trustlayer-sepolia.vercel.app` or a custom domain. No trailing slash, and it must be HTTPS. SIWE messages and `Origin` checks must match it exactly.                                                  |
+| `AUTH_ORIGIN`                    | yes      | server                           | Exact production origin, currently `https://trustlayer-escrow.vercel.app`. Runtime variable: a change takes effect only in a **new** production deployment (`docs/PRODUCTION_RELEASE.md` §8.1). No trailing slash, and it must be HTTPS. SIWE messages and `Origin` checks must match it exactly.                                                  |
 | `DATABASE_URL`                   | yes      | server secret                    | Supabase **transaction pooler** (port **6543**) URI for the restricted `trustlayer_app` login: `postgresql://trustlayer_app.PROJECT_REF:PASSWORD@POOLER_HOST:6543/postgres`. Do **not** add `sslmode`/`ssl*` query parameters; the app rejects them and configures verified TLS itself. |
 | `DATABASE_CA_CERT`               | optional | server secret                    | PEM text of the database CA (literal `\n` accepted). File paths are not supported. Without it, public CAs are used, still with `rejectUnauthorized: true`.                                                                                   |
 | `DATABASE_POOL_MAX`              | optional | server                           | 1–20 connections per function instance. Default 3 on Vercel (5 locally).                                                                                                                                                                   |
@@ -207,7 +207,7 @@ Deploy (**only with explicit approval**): push the production branch for a Git d
 **Remaining steps before the first production deploy** (see `docs/PRODUCTION_RELEASE.md`):
 
 1. Commit the verified `11155111.json` and the release changes, then push and merge them into the production branch (with approval).
-2. Enter the Production environment variables in Vercel. They were validated locally against `https://trustlayer-sepolia.vercel.app`.
+2. Enter the Production environment variables in Vercel. The current production origin is `https://trustlayer-escrow.vercel.app`. Verify the live deployment with `npm run sepolia:origin-check`.
 
 **Known limitations:**
 
