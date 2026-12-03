@@ -119,6 +119,22 @@ function chainReferenced(row: StoredFile, c: AttachmentContext) {
         ? c.dispute?.responseHash === row.content_hash
         : false;
 }
+/**
+ * A staged deliverable whose exact SHA-256 is the hash the project's
+ * freelancer committed on-chain, but whose receipt association has not been
+ * recorded yet (for example the browser closed before linking). Participants
+ * may see it and trigger the receipt-verified association; nobody but the
+ * uploader can download it until that association succeeds.
+ */
+function pendingAssociation(row: StoredFile, c: AttachmentContext) {
+  return (
+    row.category === "deliverable" &&
+    row.status === "ready" &&
+    row.uploader === c.freelancer &&
+    c.milestone.state !== 0 &&
+    chainReferenced(row, c)
+  );
+}
 export class FileService {
   constructor(
     readonly backend: BackendService,
@@ -382,8 +398,18 @@ export class FileService {
       ],
     );
     return rows
-      .filter((r) => r.uploader === wallet || this.canRead(r, c, wallet))
-      .map(publicFile);
+      .filter(
+        (r) =>
+          r.uploader === wallet ||
+          this.canRead(r, c, wallet) ||
+          (participant(c, wallet) && pendingAssociation(r, c)),
+      )
+      .map((r) => ({
+        ...publicFile(r),
+        ...(pendingAssociation(r, c)
+          ? { association: "pending" as const }
+          : {}),
+      }));
   }
   async download(
     wallet: string,
@@ -424,12 +450,22 @@ export class FileService {
     disputeId?: string,
   ) {
     const r = await this.row(id, scope);
-    if (r.uploader !== wallet)
-      throw new ApiError(
-        403,
-        "file_owner",
-        "Only the uploader may synchronize this file.",
-      );
+    // The uploader, or the project's other participant (e.g. the client
+    // recovering a deliverable whose association was never recorded), may
+    // trigger association. Every check below is made against the UPLOADER
+    // and the live chain, never against the caller's claims.
+    const allowed = async () => {
+      if (r.uploader === wallet) return;
+      const live = await this.context(this.target(r, scope));
+      if (!participant(live, wallet))
+        throw new ApiError(
+          403,
+          "file_owner",
+          "Only the uploader or the project's participants may synchronize this file.",
+        );
+    };
+    await allowed();
+    const uploader = r.uploader;
     if (r.status === "linked") {
       if (r.transaction_hash === transaction) {
         await this.context(this.target(r, scope));
@@ -462,10 +498,10 @@ export class FileService {
         "The on-chain reference does not match this file.",
       );
     if (
-      (r.category === "deliverable" && wallet !== c.freelancer) ||
-      (r.category === "opening" && wallet !== c.dispute?.opener) ||
+      (r.category === "deliverable" && uploader !== c.freelancer) ||
+      (r.category === "opening" && uploader !== c.dispute?.opener) ||
       (r.category === "response" &&
-        (!participant(c, wallet) || wallet === c.dispute?.opener))
+        (!participant(c, uploader) || uploader === c.dispute?.opener))
     )
       throw new ApiError(
         403,
@@ -483,7 +519,7 @@ export class FileService {
       c,
       r.category,
       r.content_hash,
-      wallet,
+      uploader,
       transaction,
     );
     const stored = await this.storage.get(r.object_path);

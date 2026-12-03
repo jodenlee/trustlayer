@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 import { FileService } from "../src/lib/server/file-service";
 import { sha256 } from "../src/lib/server/storage";
 import { accountB, installWallet } from "./wallet-fixture";
-import { completeSignIn } from "./auth-fixture";
+import { completeSignIn, switchAccount } from "./auth-fixture";
 
 test.describe("persistent metadata and private attachments", () => {
   let backend: Awaited<ReturnType<typeof filesBackend>>,
@@ -251,6 +251,109 @@ test.describe("persistent metadata and private attachments", () => {
     await page.getByRole("button", { name: "Download & verify" }).click();
     await download;
     await expect(page.getByText(/SHA-256 verified against/)).toBeVisible();
+  });
+  test("the client recovers and verifies a submitted PDF whose association failed, without a new transaction", async ({
+    page,
+    baseURL,
+  }) => {
+    await setup(page, baseURL!, "worker");
+    const worker = signer;
+    const clientKey = privateKeyToAccount(generatePrivateKey());
+    state.projects[0].client = clientKey.address;
+    const pdf = Buffer.from(
+      "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n",
+    );
+    await page.goto("/projects/0");
+    await page.getByLabel("Select deliverable file").setInputFiles({
+      name: "delivery.pdf",
+      mimeType: "application/pdf",
+      buffer: pdf,
+    });
+    await page.getByRole("button", { name: "Upload privately" }).click();
+    await expect(page.getByText(/Uploaded privately. SHA-256/)).toBeVisible();
+    await expect(page.getByTestId("file-state")).toContainText(
+      "Uploaded · not submitted yet",
+    );
+    // Before submission the client cannot see or fetch the staged file.
+    signer = clientKey;
+    await switchAccount(page, clientKey.address);
+    await expect(page.getByTestId("files-empty")).toHaveText(
+      "No deliverable submitted yet.",
+    );
+    await expect(
+      page.getByRole("button", { name: "Download & verify" }),
+    ).toHaveCount(0);
+    // The freelancer submits, but every association request fails (the
+    // production incident: the browser never recorded the link).
+    signer = worker;
+    await switchAccount(page, worker.address);
+    await page.route("**/api/files/*/associate**", (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: { message: "Isolated association outage" },
+        }),
+      }),
+    );
+    await page.getByRole("button", { name: "Use this hash" }).click();
+    await page
+      .getByRole("button", { name: "Submit milestone", exact: true })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Confirm in wallet" })
+      .click();
+    await expect.poll(() => state.writes).toContain("submitMilestone");
+    // The freelancer page's own automatic recovery also hits the outage (once
+    // per page), so the client is the one who completes it below.
+    await expect(page.getByText(/File link not completed/)).toBeVisible();
+    expect(
+      (await backend.service.db.query("SELECT status FROM trustlayer.files"))
+        .rows[0].status,
+    ).toBe("ready");
+    await page.unroute("**/api/files/*/associate**");
+    // The client opens the project: the submitted file is recovered from the
+    // original confirmed transaction and becomes downloadable and verified.
+    signer = clientKey;
+    await switchAccount(page, clientKey.address);
+    await expect(page.getByTestId("file-state")).toContainText(
+      "Confirmed on-chain reference",
+    );
+    await expect(
+      page.getByText(/No new blockchain transaction was sent/),
+    ).toBeVisible();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download & verify" }).click();
+    expect((await download).suggestedFilename()).toBe("delivery.pdf");
+    await expect(page.getByText(/SHA-256 verified against/)).toBeVisible();
+    const row = (
+      await backend.service.db.query(
+        "SELECT status, content_hash FROM trustlayer.files",
+      )
+    ).rows[0];
+    expect(row.status).toBe("linked");
+    expect(row.content_hash).toBe(sha256(pdf));
+    expect(state.writes.filter((w) => w === "submitMilestone")).toHaveLength(1);
+    // Access persists after a full reload.
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Download & verify" }),
+    ).toBeVisible();
+    // An unrelated wallet is refused by the server and sees no file.
+    const outsiderKey = privateKeyToAccount(generatePrivateKey());
+    signer = outsiderKey;
+    await page.evaluate(
+      (next) => window.__testWallet.account(next),
+      outsiderKey.address,
+    );
+    await expect(page).toHaveURL(/\/sign-in/);
+    await completeSignIn(page);
+    await page.goto("/projects/0");
+    await expect(
+      page.getByRole("button", { name: "Download & verify" }),
+    ).toHaveCount(0);
+    expect(state.writes.filter((w) => w === "submitMilestone")).toHaveLength(1);
   });
   test("rejects unsupported uploads and safely retries a storage failure", async ({
     page,
@@ -579,9 +682,8 @@ test.describe("persistent metadata and private attachments", () => {
     });
     await page.goto("/projects/0");
     await expect(page.getByText(/File listing unavailable/)).toBeVisible();
-    await expect(
-      page.getByText("No accessible files are recorded."),
-    ).toHaveCount(0);
+    // A listing failure is never presented as "no files".
+    await expect(page.getByTestId("files-empty")).toHaveCount(0);
     await page.getByLabel("Select deliverable file").setInputFiles({
       name: "list-outage.txt",
       mimeType: "text/plain",

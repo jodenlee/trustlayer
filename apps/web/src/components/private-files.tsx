@@ -5,9 +5,16 @@ import type { LocalDeployment } from "@trustlayer/contracts";
 import { useBackendAuth } from "./auth-provider";
 import { backendRequest } from "@/lib/auth-client";
 import { metadataScope } from "@/lib/metadata-client";
-import { FILE_TYPES, type FileCategory, type FileRecord } from "@/lib/files";
+import {
+  FILE_TYPES,
+  fileStateLabel,
+  type FileCategory,
+  type FileRecord,
+} from "@/lib/files";
 import { Button, Disclosure, Field, Hash, Input } from "./ui";
 import { useFileDraft } from "./file-draft-provider";
+import { localClient } from "@/lib/blockchain/config";
+import { findSubmissionTransaction } from "@/lib/blockchain/file-recovery";
 
 export async function browserFileHash(bytes: ArrayBuffer) {
   return `0x${Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (b) => b.toString(16).padStart(2, "0")).join("")}`;
@@ -23,6 +30,7 @@ export function PrivateFiles({
   category,
   canUpload,
   onSelected,
+  submittedHash,
 }: {
   manifest: LocalDeployment;
   projectId: bigint;
@@ -31,6 +39,8 @@ export function PrivateFiles({
   category: FileCategory;
   canUpload: boolean;
   onSelected?: (file: FileRecord) => void;
+  /** The deliverable hash committed on-chain, once the milestone is submitted. */
+  submittedHash?: string;
 }) {
   const auth = useBackendAuth();
   const query = metadataScope(manifest);
@@ -39,7 +49,8 @@ export function PrivateFiles({
   if (disputeId !== undefined) query.set("disputeId", String(disputeId));
   const target = query.toString();
   const files = useQuery({
-    queryKey: ["private-files", auth.session?.address, target],
+    // The on-chain submission changes what participants can see: refetch.
+    queryKey: ["private-files", auth.session?.address, target, submittedHash],
     enabled: !!auth.session,
     gcTime: 0,
     queryFn: () =>
@@ -70,6 +81,57 @@ export function PrivateFiles({
   const visibleFiles = files.data?.files.filter(
     (file) => disputeId !== undefined || file.category === category,
   );
+  const [recovering, setRecovering] = useState(false);
+  const attempted = useRef(new Set<string>());
+  /**
+   * Link a deliverable whose on-chain submission is confirmed but whose
+   * association was never recorded. Finds the original confirmed submission
+   * transaction (read-only) and asks the server to verify and record it.
+   * Never sends a blockchain transaction.
+   */
+  async function recover(file: FileRecord) {
+    if (recovering) return;
+    setRecovering(true);
+    setMessage(
+      "Linking the submitted deliverable to its confirmed submission…",
+    );
+    try {
+      const transactionHash = await findSubmissionTransaction(
+        localClient,
+        manifest,
+        projectId,
+        index,
+        file.content_hash as `0x${string}`,
+      );
+      if (!transactionHash)
+        throw new Error(
+          "The confirmed submission transaction wasn’t found yet. Retry in a moment.",
+        );
+      await backendRequest(fileAssociationUrl(manifest, file.id), "POST", {
+        transactionHash,
+      });
+      if (!active()) return;
+      setMessage(
+        "Deliverable linked to its confirmed submission. No new blockchain transaction was sent.",
+      );
+      await files.refetch();
+    } catch (e) {
+      if (active())
+        setMessage(
+          `File link not completed: ${e instanceof Error ? e.message : "the backend is unavailable."} Nothing was sent on-chain; you can retry safely.`,
+        );
+    } finally {
+      setRecovering(false);
+    }
+  }
+  const pending = visibleFiles?.find((file) => file.association === "pending");
+  useEffect(() => {
+    // Recover automatically once per file per mount; a manual retry remains.
+    if (!pending || !auth.session || attempted.current.has(pending.id)) return;
+    attempted.current.add(pending.id);
+    void recover(pending);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending?.id, auth.session?.address]);
   useEffect(() => {
     live.current = true;
     return () => {
@@ -334,22 +396,24 @@ export function PrivateFiles({
         <p className="small text-muted">Loading private files…</p>
       )}
       {files.isSuccess && !files.isFetching && visibleFiles?.length === 0 && (
-        <p className="small text-muted">No accessible files are recorded.</p>
+        <p className="small text-muted" data-testid="files-empty">
+          {category === "deliverable" && submittedHash
+            ? "A deliverable was submitted on-chain, but no private file is linked to it yet. The freelancer can link the uploaded file without a new transaction."
+            : category === "deliverable"
+              ? "No deliverable submitted yet."
+              : "No files recorded yet."}
+        </p>
       )}
       {visibleFiles?.map((file) => (
         <div key={file.id} className="file-row">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="file-name">{file.filename}</span>
             <span className="small text-faint">
-              {(file.byte_size / 1024).toFixed(1)} KB · {file.status}
+              {(file.byte_size / 1024).toFixed(1)} KB
             </span>
           </div>
-          <p className="small text-muted">
-            {file.category === "evidence"
-              ? "Off-chain case attachment"
-              : file.transaction_hash
-                ? "Confirmed on-chain reference"
-                : "Awaiting blockchain reference/association"}
+          <p className="small text-muted" data-testid="file-state">
+            {fileStateLabel(file)}
             {" · "}
             {file.created_at}
           </p>
@@ -357,7 +421,9 @@ export function PrivateFiles({
             SHA-256 <Hash value={file.content_hash} />
           </p>
           <div className="button-row">
-            {["ready", "linked"].includes(file.status) && (
+            {(file.status === "linked" ||
+              (file.status === "ready" &&
+                file.uploader === auth.session!.address)) && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -366,8 +432,19 @@ export function PrivateFiles({
                 Download & verify
               </Button>
             )}
+            {file.association === "pending" && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={recovering}
+                onClick={() => void recover(file)}
+              >
+                {recovering ? "Linking…" : "Link submitted file"}
+              </Button>
+            )}
             {file.uploader === auth.session!.address &&
               file.status === "ready" &&
+              file.association !== "pending" &&
               file.category === category &&
               onSelected && (
                 <Button

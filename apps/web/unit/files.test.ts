@@ -338,7 +338,16 @@ describe("Phase 4B private files and metadata", { concurrency: false }, () => {
   });
   it("associates only the uploader and actual matching chain hash/receipt", async () => {
     const f = await upload();
-    await assert.rejects(files.associate(a, scope, f.id, tx), /uploader/);
+    // The client may trigger association, but never for a file that is not
+    // the hash submitted on-chain; unrelated wallets may not trigger it at all.
+    await assert.rejects(
+      files.associate(a, scope, f.id, tx),
+      /on-chain reference/,
+    );
+    await assert.rejects(
+      files.associate(other, scope, f.id, tx),
+      /uploader or the project's participants/,
+    );
     await assert.rejects(
       files.associate(b, scope, f.id, tx),
       /on-chain reference/,
@@ -352,6 +361,84 @@ describe("Phase 4B private files and metadata", { concurrency: false }, () => {
     proofValid = true;
     assert.equal((await files.associate(b, scope, f.id, tx)).status, "linked");
     assert.equal((await files.associate(b, scope, f.id, tx)).id, f.id);
+  });
+  it("keeps a staged deliverable private to the freelancer until it is submitted", async () => {
+    const f = await upload();
+    assert.deepEqual(
+      (await files.list(b, target)).map((x) => [x.id, x.status, x.association]),
+      [[f.id, "ready", undefined]],
+    );
+    assert.equal((await files.list(a, target)).length, 0);
+    await assert.rejects(files.download(a, scope, f.id), /cannot retrieve/);
+    assert.ok((await files.download(b, scope, f.id)).bytes);
+    await assert.rejects(files.list(other, target), /cannot access/);
+  });
+  it("recovers a submitted but unassociated deliverable for the client without a new transaction", async () => {
+    const f = await upload();
+    const decoy = await upload(
+      "deliverable",
+      b,
+      target,
+      randomUUID(),
+      new TextEncoder().encode("A different staged draft"),
+    );
+    // The milestone is submitted on-chain with f's exact hash, but the
+    // browser never recorded the association (the reported production state).
+    c.milestone.hash = f.content_hash;
+    c.milestone.state = 1;
+    const listed = await files.list(a, target);
+    assert.deepEqual(
+      listed.map((x) => [x.id, x.association]),
+      [[f.id, "pending"]],
+    );
+    assert.ok(!listed.some((x) => x.id === decoy.id));
+    // Visible as pending, but not downloadable until the receipt is verified.
+    await assert.rejects(files.download(a, scope, f.id), /cannot retrieve/);
+    // Jurors and unrelated wallets can neither see nor link it.
+    await assert.rejects(files.list(other, target), /cannot access/);
+    await assert.rejects(
+      files.associate(other, scope, f.id, tx),
+      /uploader or the project's participants/,
+    );
+    // The client triggers association; the receipt is proven against the
+    // uploader (the freelancer), never the caller.
+    const proof = backend.chain.fileProof!;
+    let provenFor: string | undefined;
+    backend.chain.fileProof = async (...args) => {
+      provenFor = args[4];
+      return proof(...args);
+    };
+    const linked = await files.associate(a, scope, f.id, tx);
+    assert.equal(linked.status, "linked");
+    assert.equal(provenFor, b);
+    // Idempotent for the same confirmed transaction.
+    assert.equal((await files.associate(a, scope, f.id, tx)).status, "linked");
+    for (const wallet of [a, b]) {
+      const { bytes } = await files.download(wallet, scope, f.id);
+      assert.equal(sha256(bytes!), c.milestone.hash);
+    }
+    assert.deepEqual(
+      (await files.list(a, target)).map((x) => [x.id, x.status, x.association]),
+      [[f.id, "linked", undefined]],
+    );
+    await assert.rejects(files.download(a, scope, decoy.id), /cannot retrieve/);
+  });
+  it("assigned jurors cannot see or link a pending deliverable, only linked case files", async () => {
+    const f = await upload();
+    c.milestone.hash = f.content_hash;
+    c.milestone.state = 1;
+    const caseTarget = dispute();
+    assert.equal((await files.list(j, caseTarget)).length, 0);
+    await assert.rejects(
+      files.associate(j, scope, f.id, tx),
+      /uploader or the project's participants/,
+    );
+    await files.associate(b, scope, f.id, tx);
+    assert.deepEqual(
+      (await files.list(j, caseTarget)).map((x) => x.id),
+      [f.id],
+    );
+    assert.ok((await files.download(j, scope, f.id)).bytes);
   });
   it("rejects duplicate reference associations for different file records", async () => {
     const first = await linkedDeliverable();

@@ -1275,6 +1275,31 @@ a.row-title:hover {
 .action-box h3 {
   font-size: 13.5px;
 }
+.input-action {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.input-action > input {
+  flex: 1;
+  min-width: 0;
+}
+.requirements {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.requirements li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.requirements .met {
+  color: var(--success);
+}
+.requirements .unmet {
+  color: var(--text-2);
+}
 .breakdown {
   display: grid;
   gap: 4px;
@@ -1355,16 +1380,27 @@ a.row-title:hover {
 }
 
 /* ---------- Dialog ---------- */
+/* Modal dialogs open in the browser's top layer (fixed to the viewport, above
+   the sidebar). The UA centres them with `margin: auto`, but Tailwind's
+   preflight resets every element's margin to 0, which pinned them to the
+   top-left corner. Restore the centring explicitly. The drawer below keeps
+   its intentional left anchoring. */
 .dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
   width: min(480px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
   max-height: calc(100dvh - 48px);
   padding: 0;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   border: 0;
   border-radius: 14px;
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-lg);
-  overflow: auto;
+  overflow-y: auto;
 }
 .dialog::backdrop {
   background: rgba(27, 30, 34, 0.38);

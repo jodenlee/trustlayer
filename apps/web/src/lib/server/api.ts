@@ -156,16 +156,27 @@ export function createApi(options: {
         throw new ApiError(405, "method_not_allowed", "Method not allowed.");
       }
       // No CORS. Never derive the expected origin from Host/forwarded headers.
-      if (
-        method !== "GET" &&
-        (request.headers.get("origin") !== options.origin() ||
-          request.headers.get("sec-fetch-site") === "cross-site")
-      )
-        throw new ApiError(
-          403,
-          "origin_rejected",
-          "Request origin is not allowed.",
-        );
+      if (method !== "GET") {
+        const expected = options.origin();
+        const received = request.headers.get("origin");
+        const site = request.headers.get("sec-fetch-site");
+        if (received !== expected || site === "cross-site") {
+          // Origins are public URLs, never credentials. Logging both makes a
+          // stale AUTH_ORIGIN (e.g. after a domain change) visible in the
+          // hosting logs; the response itself stays generic.
+          console.warn("TrustLayer request origin rejected", {
+            endpoint,
+            received: received?.slice(0, 200) ?? null,
+            expected,
+            secFetchSite: site,
+          });
+          throw new ApiError(
+            403,
+            "origin_rejected",
+            "Request origin is not allowed.",
+          );
+        }
+      }
       if (endpoint === "session" && options.configured && !options.configured())
         return reply({ configured: false, session: null });
       const service = options.service();

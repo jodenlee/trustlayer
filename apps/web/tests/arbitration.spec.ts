@@ -152,12 +152,13 @@ test("registration, exact allowance, deposit, top-up and unlocked withdrawal are
   const state = arbitrationRpc();
   await open(page, state, "/juror", outsider);
   await confirmed(page, "Register as juror");
-  await confirmed(page, "Approve exact stake allowance");
+  await confirmed(page, "Approve stake allowance");
   expect(state.stake.get(outsider)?.depositedStake).toBe(0n);
   await confirmed(page, "Deposit stake");
   await expect(page.getByTestId("juror-deposited")).toContainText("100.00");
+  await page.getByLabel("New allowance total (mUSD)").fill("10.123456");
+  await confirmed(page, "Approve stake allowance");
   await page.getByLabel("Deposit amount (mUSD)").fill("10.123456");
-  await confirmed(page, "Approve exact stake allowance");
   await confirmed(page, "Deposit stake");
   await page.getByLabel("Withdraw amount (mUSD)").fill("20.123456");
   await confirmed(page, "Withdraw unlocked stake");
