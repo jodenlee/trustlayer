@@ -4,7 +4,7 @@ import { SubmissionComposer } from "./submission-composer";
 import { disputeLabel, projectLabel } from "@/lib/display-ids";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, Check, RefreshCw } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, RefreshCw } from "lucide-react";
 import { useCaseDetail } from "@/lib/blockchain/hooks/use-arbitration";
 import {
   caseActions,
@@ -227,9 +227,7 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
       <header className="panel dp-overview">
         <div className="dp-overview-top">
           <span className="dp-overview-role">
-            {role === "Viewer"
-              ? "Viewing only"
-              : `You’re the ${role.toLowerCase()}`}
+            {role === "Viewer" ? "Viewing only" : role}
           </span>
           <StatusBadge status={stage} />
         </div>
@@ -646,11 +644,19 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
                       <span className="dp-juror-head">
                         <span className="dp-juror-name">
                           Juror {index + 1}
-                          {you && " (you)"}
+                          {you && (
+                            <>
+                              {" "}
+                              <span className="you-tag">You</span>
+                            </>
+                          )}
                         </span>
                         <span
                           className={`dp-ballot ${view.ballots[index] ? "dp-ballot-cast" : ""}`}
                         >
+                          {view.ballots[index] ? (
+                            <CheckCircle2 size={14} aria-hidden="true" />
+                          ) : null}
                           {VOTES[view.ballots[index]]}
                         </span>
                       </span>
@@ -672,11 +678,7 @@ export function ChainDisputeDetail({ id }: { id: bigint }) {
                 ] as const
               ).map(([label, address]) => (
                 <div className="address-line" key={label}>
-                  <span className="label">
-                    {label}
-                    {address.toLowerCase() === account.toLowerCase() &&
-                      " (you)"}
-                  </span>
+                  <span className="label">{label}</span>
                   <Hash value={address} label={`Copy ${label} address`} />
                 </div>
               ))}

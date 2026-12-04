@@ -1,38 +1,59 @@
 /* Sign-in / landing page styles. Uses the tokens in globals.css. */
 .si {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--surface);
+  overflow-x: clip;
 }
-.si-brand {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: var(--space-5);
-  padding: var(--space-7);
-  border-right: 1px solid var(--border);
-  background: var(--surface);
+/* Decorative left-hand pattern: tiles of the layered mark (diamond over two
+   chevrons). Tile-sized translations loop seamlessly. Colours are the brand
+   token value (#1f5c4d) because CSS variables cannot reach data URIs. */
+.si-art {
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      120% 90% at 0% 100%,
+      rgba(31, 92, 77, 0.07),
+      transparent 60%
+    ),
+    var(--surface);
+  /* Fade the pattern into the white sign-in column: no hard boundary. */
+  -webkit-mask-image: linear-gradient(to right, #000 45%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 45%, transparent 100%);
 }
-.si-mark {
-  display: grid;
-  place-items: center;
-  width: clamp(160px, 22vw, 300px);
-  aspect-ratio: 1;
-  color: var(--brand);
+.si-art-layer {
+  position: absolute;
+  will-change: transform;
 }
-.si-mark svg {
-  width: 100%;
-  height: 100%;
+.si-art-fine {
+  inset: -60px -96px 0 -96px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='60' viewBox='0 0 96 60'%3E%3Cg fill='none' stroke='%231f5c4d' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 4 36 10 24 16 12 10Z' stroke-opacity='.24'/%3E%3Cpath d='M12 15 24 21 36 15M12 20 24 26 36 20' stroke-opacity='.14'/%3E%3Cpath d='M72 34 84 40 72 46 60 40Z' stroke-opacity='.24'/%3E%3Cpath d='M60 45 72 51 84 45M60 50 72 56 84 50' stroke-opacity='.14'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 96px 60px;
+  animation: si-drift-fine 36s linear infinite;
 }
-.si-wordmark {
-  font-size: clamp(22px, 2.2vw, 30px);
-  font-weight: 650;
-  letter-spacing: -0.03em;
-  color: var(--text);
+.si-art-broad {
+  inset: -140px -220px 0 -220px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='140' viewBox='0 0 220 140'%3E%3Cpath d='M60 30 100 50 60 70 20 50Z' fill='%231f5c4d' fill-opacity='.045'/%3E%3Cpath d='M170 95 200 110 170 125 140 110Z' fill='%231f5c4d' fill-opacity='.035'/%3E%3C/svg%3E");
+  background-size: 220px 140px;
+  animation: si-drift-broad 40s linear infinite;
+}
+@keyframes si-drift-fine {
+  to {
+    transform: translate3d(96px, 60px, 0);
+  }
+}
+@keyframes si-drift-broad {
+  to {
+    transform: translate3d(220px, 140px, 0);
+  }
 }
 .si-main {
+  position: relative;
   display: grid;
   align-items: center;
   padding: var(--space-7) var(--space-7);
@@ -42,15 +63,35 @@
   gap: var(--space-4);
   width: min(400px, 100%);
 }
-.si-headline {
-  font-size: clamp(34px, 4vw, 52px);
-  line-height: 1.08;
-  font-weight: 750;
+.si-head {
+  display: grid;
+  gap: var(--space-2);
+}
+.si-brandline {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: clamp(34px, 3.6vw, 46px);
+  line-height: 1.05;
+  font-weight: 700;
   letter-spacing: -0.035em;
   color: var(--text);
 }
+.si-logo {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  border-radius: 0.3em;
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.si-logo svg {
+  width: 62%;
+  height: 62%;
+}
 .si-tagline {
-  margin-top: calc(-1 * var(--space-2));
   font-size: 17px;
   color: var(--text-2);
 }
@@ -75,11 +116,6 @@
     opacity: 1;
     transform: none;
   }
-}
-.si-step {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-3);
 }
 .si-account {
   display: flex;
@@ -122,17 +158,6 @@
 }
 .si-error {
   margin: 0;
-}
-.si-foot {
-  display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-5);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border);
-}
-.si-network {
-  font-size: 12.5px;
-  color: var(--text-3);
 }
 .si-about > summary {
   display: inline-flex;
@@ -177,37 +202,120 @@
   list-style: disc;
 }
 
+/* Both wallet buttons share one icon box so the MetaMask fox and Ethereum
+   diamond sit at the same size and spacing beside their labels. */
+.si-primary {
+  gap: 10px;
+}
+.si-btn-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.si-btn-icon svg {
+  display: block;
+}
+/* After signing is explained in About & security: keep the alternative
+   action close to, and centred under, the main button. */
+.si-stage[data-stage="sign"] .si-switch {
+  justify-self: center;
+  margin-top: calc(-1 * var(--space-1));
+}
+/* Compact, neutral session notice (no blue card). */
+.si-session {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 10px 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 13px;
+  animation: si-enter 200ms var(--ease-out, ease-out) both;
+}
+.si-session > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-3);
+}
+.si-session-text {
+  flex: 1;
+  min-width: 0;
+}
+.si-session-title {
+  font-weight: 600;
+  color: var(--text);
+}
+.si-session-close {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: -4px -2px -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-3);
+  transition:
+    background-color 160ms var(--ease),
+    color 160ms var(--ease);
+}
+.si-session-close:hover {
+  background: var(--border);
+  color: var(--text);
+}
+.si-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.si-about {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.si-foot-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--text-2);
+  transition: color 160ms var(--ease);
+}
+.si-foot-link:hover {
+  color: var(--text);
+}
+
 @media (max-width: 1023px) {
   .si {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto;
     align-content: center;
   }
-  .si-brand {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: var(--space-3);
-    padding: calc(var(--space-6) + env(safe-area-inset-top))
-      max(var(--space-4), env(safe-area-inset-right)) 0
-      max(var(--space-4), env(safe-area-inset-left));
-    border-right: 0;
-  }
-  .si-mark {
-    width: 56px;
-  }
-  .si-wordmark {
-    font-size: 22px;
+  /* Authentication is the focus on small screens: no decorative layer. */
+  .si-art {
+    display: none;
   }
   .si-main {
     align-items: start;
     justify-items: center;
-    padding: var(--space-6) max(var(--space-4), env(safe-area-inset-right))
+    padding: calc(var(--space-7) + env(safe-area-inset-top))
+      max(var(--space-4), env(safe-area-inset-right))
       calc(var(--space-6) + env(safe-area-inset-bottom))
       max(var(--space-4), env(safe-area-inset-left));
   }
-  .si-headline {
-    font-size: clamp(30px, 8vw, 40px);
+  .si-brandline {
+    font-size: clamp(30px, 8.5vw, 38px);
   }
   .si-title {
     margin-top: var(--space-3);
@@ -215,6 +323,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .si-art-layer,
+  .si-session {
+    animation: none;
+  }
   .si-stage {
     animation: none;
   }

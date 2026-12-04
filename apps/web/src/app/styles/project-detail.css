@@ -120,7 +120,7 @@
   min-width: 0;
 }
 .pd-next--action {
-  border-left: 3px solid var(--brand);
+  border: 1.5px solid var(--brand);
   background: var(--surface);
 }
 .pd-next--status {
@@ -204,10 +204,16 @@
   background: var(--surface-3);
 }
 .pd-chip-done {
-  border-color: transparent;
-  background: var(--success-soft);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--success);
-  font-weight: 550;
+  font-size: 13px;
+  font-weight: 580;
+  white-space: nowrap;
+}
+.pd-chip-done svg {
+  flex: none;
 }
 
 /* ---------- Milestone progress track ---------- */

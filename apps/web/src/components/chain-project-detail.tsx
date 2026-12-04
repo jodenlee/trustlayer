@@ -7,6 +7,7 @@ import {
   ArrowDown,
   ArrowLeft,
   Check,
+  CheckCircle2,
   Clock,
   LockKeyhole,
   RefreshCw,
@@ -71,8 +72,8 @@ const labels: Record<EscrowAction, string> = {
   release: "Release payment after review period",
 };
 const roleText = {
-  Client: "You’re the client",
-  Freelancer: "You’re the freelancer",
+  Client: "Client",
+  Freelancer: "Freelancer",
   Viewer: "Viewing only",
 };
 function milestoneStatus(
@@ -356,8 +357,8 @@ export function ChainProjectDetail({ id }: { id: bigint }) {
                 1. Approve mUSD
               </Button>
             ) : (
-              <span className="chip pd-chip-done">
-                <Check size={12} aria-hidden="true" /> mUSD approved
+              <span className="pd-chip-done">
+                <CheckCircle2 size={14} aria-hidden="true" /> mUSD approved
               </span>
             )}
             <Button
@@ -877,11 +878,7 @@ export function ChainProjectDetail({ id }: { id: bigint }) {
                     ] as const
                   ).map(([label, address]) => (
                     <div className="address-line pd-person" key={label}>
-                      <span className="label">
-                        {label}
-                        {address.toLowerCase() === account.toLowerCase() &&
-                          " (you)"}
-                      </span>
+                      <span className="label">{label}</span>
                       <Hash value={address} label={`Copy ${label} address`} />
                     </div>
                   ))}

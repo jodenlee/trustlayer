@@ -9,7 +9,9 @@ import {
 import { installAuth, signIn, switchAccount } from "./auth-fixture";
 
 const connect = (page: Page) =>
-  page.getByRole("button", { name: "Connect wallet", exact: true }).click();
+  page
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
+    .click();
 
 test("missing provider renders wallet setup without requesting credentials", async ({
   page,
@@ -18,7 +20,7 @@ test("missing provider renders wallet setup without requesting credentials", asy
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(
-    page.getByRole("heading", { name: "No browser wallet found" }),
+    page.getByRole("heading", { name: "MetaMask not found" }),
   ).toBeVisible();
   await expect(page.getByRole("main")).toContainText(
     "never asks for a private key or recovery phrase",
@@ -78,7 +80,7 @@ test("connection reads real-provider data, displays metadata, and disconnect cle
     page.getByText("Verified on RPC & wallet", { exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Connect wallet", exact: true }),
+    page.getByRole("button", { name: "Connect with MetaMask", exact: true }),
   ).toBeVisible();
 });
 test("wallet rejection is displayed and never becomes a connected balance", async ({
@@ -113,7 +115,7 @@ test("account changes refetch balances and provider disconnection removes them",
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(page.getByTestId("live-balance")).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Connect wallet", exact: true }),
+    page.getByRole("button", { name: "Connect with MetaMask", exact: true }),
   ).toBeVisible();
 });
 test("wrong network pauses reads and explicit switch can add the local network", async ({

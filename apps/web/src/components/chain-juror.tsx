@@ -138,6 +138,38 @@ export function ChainJuror() {
           </Card>
         ) : (
           <>
+            {/* Registration (a one-time on-chain step) is separate from
+                eligibility (enough available stake). Unregistered wallets see
+                how to join first. */}
+            {!view.info.registered && (
+              <section
+                className="next-step jw-register"
+                aria-label="Become a juror"
+              >
+                <h2>Become a juror</h2>
+                <p>
+                  Registration is free (gas only) and moves no tokens. To
+                  receive cases, keep at least <Money amount={view.minimum} />{" "}
+                  of stake available; each case locks that amount until it’s
+                  finalized.
+                </p>
+                <div className="button-row">
+                  <ReviewedAction
+                    title="Register as juror"
+                    disabled={read.isFetching}
+                    submit={(context) =>
+                      executeJurorAction(context, "register")
+                    }
+                  >
+                    <p>
+                      Register this wallet once. This transfers no mUSD. You
+                      become eligible after depositing at least 100 mUSD of
+                      stake.
+                    </p>
+                  </ReviewedAction>
+                </div>
+              </section>
+            )}
             <section className="jw-hero panel" aria-label="Juror status">
               <div className="jw-hero-top">
                 <div className="jw-hero-status">
@@ -148,7 +180,7 @@ export function ChainJuror() {
                     {view.eligible
                       ? "You can be assigned new cases"
                       : !view.info.registered
-                        ? "Join the jury to take cases"
+                        ? "Your juror stake"
                         : "More available stake needed"}
                   </h2>
                   <p className="jw-hero-sub">
@@ -158,10 +190,7 @@ export function ChainJuror() {
                         your available stake until it’s finalized.
                       </>
                     ) : !view.info.registered ? (
-                      <>
-                        Register, then keep at least{" "}
-                        <Money amount={view.minimum} /> of stake available.
-                      </>
+                      <>Stake can be deposited after registering.</>
                     ) : shortfall > 0n ? (
                       <>
                         Requires <Money amount={view.minimum} /> available. Add{" "}
@@ -189,6 +218,15 @@ export function ChainJuror() {
                   <span style={{ width: `${progress}%` }} />
                 </div>
               )}
+              {/* Registered but not eligible: the stake action comes first. */}
+              {!view.eligible && view.info.registered && (
+                <div className="button-row">
+                  <ButtonLink href="#manage-stake" size="sm">
+                    Add stake
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </ButtonLink>
+                </div>
+              )}
               <dl className="jw-figures" aria-label="Juror stake">
                 <div className="jw-figure-main">
                   <dt>Available</dt>
@@ -211,33 +249,7 @@ export function ChainJuror() {
               </dl>
             </section>
 
-            {!view.info.registered ? (
-              <div className="next-step" aria-label="Become a juror">
-                <span className="eyebrow-label">GET STARTED</span>
-                <h2>Register as a juror</h2>
-                <p>
-                  Registration is free (gas only) and moves no tokens. You
-                  become eligible once at least <Money amount={view.minimum} />{" "}
-                  of stake is available, and each case you’re assigned locks
-                  that amount until the case is finalized.
-                </p>
-                <div className="button-row">
-                  <ReviewedAction
-                    title="Register as juror"
-                    disabled={read.isFetching}
-                    submit={(context) =>
-                      executeJurorAction(context, "register")
-                    }
-                  >
-                    <p>
-                      Register this wallet once. This transfers no mUSD. You
-                      become eligible after depositing at least 100 mUSD of
-                      stake.
-                    </p>
-                  </ReviewedAction>
-                </div>
-              </div>
-            ) : (
+            {view.info.registered && (
               <section className="jw-duties" aria-label="Your responsibilities">
                 <dl className="jw-duty-grid">
                   <div>
@@ -332,7 +344,11 @@ export function ChainJuror() {
         <ChainDisputes jurorOnly />
 
         {view && view.info.registered && (
-          <section className="jw-manage" aria-label="Manage stake">
+          <section
+            className="jw-manage"
+            aria-label="Manage stake"
+            id="manage-stake"
+          >
             <div className="jw-manage-head">
               <h2>Manage stake</h2>
               <p>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ChevronRight,
+  ExternalLink,
   History,
   LogOut,
   Scale,
@@ -12,6 +13,7 @@ import {
 import { useConnection } from "wagmi";
 import { activeNetwork, isLocalNetwork } from "@/lib/blockchain/network";
 import { shortenAddress } from "@/lib/blockchain/errors";
+import { REPOSITORY_URL } from "@/lib/links";
 import { ProtocolDetails, WalletSummary } from "./live-wallet";
 import {
   Button,
@@ -130,6 +132,15 @@ export function Settings() {
                   </li>
                 </ul>
               </Disclosure>
+              <a
+                className="text-link small w-fit"
+                href={REPOSITORY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Source code on GitHub
+                <ExternalLink size={13} aria-hidden="true" />
+              </a>
             </CardBody>
           </Card>
         </div>

@@ -70,7 +70,7 @@ test.describe("persistent metadata and private attachments", () => {
     await page.goto("/settings");
     await expect(page).toHaveURL(/\/sign-in\?next=%2Fsettings/);
     await page
-      .getByRole("button", { name: "Connect wallet", exact: true })
+      .getByRole("button", { name: "Connect with MetaMask", exact: true })
       .click();
     await page
       .getByRole("main")

@@ -1,7 +1,7 @@
 "use client";
 import { disputeLabel, projectLabel } from "@/lib/display-ids";
 import Link from "next/link";
-import { useState } from "react";
+import { useUrlFilter } from "@/lib/url-filter";
 import { ChevronRight, RefreshCw } from "lucide-react";
 import { useWalletCases } from "@/lib/blockchain/hooks/use-arbitration";
 import {
@@ -27,6 +27,7 @@ import { Money } from "./money";
 
 const FILTERS = [
   "All cases",
+  "Open",
   "Needs action",
   "Response window",
   "Voting open",
@@ -41,7 +42,14 @@ const roleText = {
 };
 export function ChainDisputes({ jurorOnly = false }: { jurorOnly?: boolean }) {
   const data = useWalletCases();
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All cases");
+  // The full Disputes page keeps its filter in the URL; the juror workspace
+  // embeds this list and keeps local state.
+  const [filter, setFilter] = useUrlFilter(
+    "stage",
+    FILTERS,
+    "All cases",
+    !jurorOnly,
+  );
   const account = data.deployment.address;
   const items = data.cases.filter(
     (c) => !jurorOnly || caseRole(c.dispute, account!) === "Juror",
@@ -56,9 +64,13 @@ export function ChainDisputes({ jurorOnly = false }: { jurorOnly?: boolean }) {
   const rows = items.filter((c) =>
     filter === "All cases"
       ? true
-      : filter === "Needs action"
-        ? needsAction(c)
-        : caseStage(c.dispute, data.now) === filter,
+      : filter === "Open"
+        ? // Every unresolved phase (response, voting, ready to finalize):
+          // the same status test the Overview "Open disputes" count uses.
+          c.dispute.status === 1
+        : filter === "Needs action"
+          ? needsAction(c)
+          : caseStage(c.dispute, data.now) === filter,
   );
   const actionCount = items.filter(needsAction).length;
   // This wallet's next step, from the same rules that gate the case actions.

@@ -39,11 +39,11 @@ test("on-chain discovery identifies the current wallet role and excludes unrelat
   await signIn(page, "/projects");
   await expect(
     page.getByRole("table", { name: "On-chain wallet projects" }),
-  ).toContainText("client");
+  ).toContainText("Client");
   await switchAccount(page, accountB);
   await expect(
     page.getByRole("table", { name: "On-chain wallet projects" }),
-  ).toContainText("freelancer");
+  ).toContainText("Freelancer");
   await switchAccount(page, `0x${"3".repeat(40)}`);
   await expect(
     page.getByRole("heading", { name: "No on-chain projects yet" }),
@@ -81,7 +81,7 @@ test("project discovery shows a loading state instead of fabricated zero project
   release();
   await expect(
     page.getByRole("table", { name: "On-chain wallet projects" }),
-  ).toContainText("client");
+  ).toContainText("Client");
 });
 test("approval is exact, cannot duplicate while pending, and is separate from funding", async ({
   page,

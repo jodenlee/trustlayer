@@ -5,11 +5,15 @@ import { createElement, useState, type ReactNode } from "react";
 import { useConnection } from "wagmi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertCircle,
   ArrowDownToLine,
   ArrowLeftRight,
   ArrowUpFromLine,
   Archive,
   BadgeCheck,
+  CheckCircle2,
+  CircleSlash,
+  Clock,
   Coins,
   ExternalLink,
   FileUp,
@@ -30,6 +34,7 @@ import {
   UserPlus,
   Vote,
   Wallet,
+  XCircle,
   type LucideIcon,
 } from "lucide-react";
 import { useVerifiedDeployment } from "@/lib/blockchain/hooks/use-protocol";
@@ -63,6 +68,7 @@ import {
   LoadingRow,
   Notice,
   PageHeading,
+  StatusBadge,
 } from "./ui";
 import { Money } from "./money";
 import { useWalletCases } from "@/lib/blockchain/hooks/use-arbitration";
@@ -368,27 +374,46 @@ export function ChainHistory({
 
 const PHASES: Record<
   TransactionPhase,
-  { label: string; tone: "neutral" | "info" | "success" | "warning" | "danger" }
+  {
+    label: string;
+    tone: "neutral" | "info" | "success" | "warning" | "danger";
+    icon: typeof Clock;
+  }
 > = {
-  idle: { label: "Not started", tone: "neutral" },
-  validating: { label: "Checking", tone: "neutral" },
-  "awaiting-signature": { label: "Waiting for wallet", tone: "warning" },
-  submitted: { label: "Submitted", tone: "info" },
-  confirming: { label: "Confirming", tone: "info" },
-  confirmed: { label: "Confirmed", tone: "success" },
-  rejected: { label: "Declined in wallet", tone: "neutral" },
-  reverted: { label: "Reverted", tone: "danger" },
-  failed: { label: "Not completed", tone: "danger" },
-  unconfirmed: { label: "Confirmation unknown", tone: "warning" },
-  cancelled: { label: "Cancelled", tone: "neutral" },
-  replaced: { label: "Replaced", tone: "neutral" },
+  idle: { label: "Not started", tone: "neutral", icon: Clock },
+  validating: { label: "Checking", tone: "neutral", icon: Clock },
+  "awaiting-signature": {
+    label: "Waiting for wallet",
+    tone: "warning",
+    icon: Clock,
+  },
+  submitted: { label: "Submitted", tone: "info", icon: Clock },
+  confirming: { label: "Confirming", tone: "info", icon: Clock },
+  confirmed: { label: "Confirmed", tone: "success", icon: CheckCircle2 },
+  rejected: { label: "Declined in wallet", tone: "neutral", icon: XCircle },
+  reverted: { label: "Reverted", tone: "danger", icon: AlertCircle },
+  failed: { label: "Not completed", tone: "danger", icon: AlertCircle },
+  unconfirmed: {
+    label: "Confirmation unknown",
+    tone: "warning",
+    icon: AlertCircle,
+  },
+  cancelled: { label: "Cancelled", tone: "neutral", icon: CircleSlash },
+  replaced: { label: "Replaced", tone: "neutral", icon: CircleSlash },
 };
 function PhaseBadge({ phase }: { phase: TransactionPhase }) {
-  const known = PHASES[phase] ?? { label: phase, tone: "neutral" as const };
+  const known = PHASES[phase] ?? {
+    label: phase,
+    tone: "neutral" as const,
+    icon: Clock,
+  };
   return (
-    <span className={`status status-${known.tone}`} title={phase}>
-      {known.label}
-    </span>
+    <StatusBadge
+      status={known.label}
+      tone={known.tone}
+      icon={known.icon}
+      title={phase}
+    />
   );
 }
 function useSessionAttempts(confirmedOnly: boolean) {
@@ -616,11 +641,9 @@ export function PoolTransactions() {
               </span>
               <div className="act-text">
                 {t.status === "queued" ? (
-                  <span className="status status-danger">
-                    Stuck (nonce gap)
-                  </span>
+                  <StatusBadge status="Stuck (nonce gap)" tone="danger" />
                 ) : (
-                  <span className="status status-warning">Pending</span>
+                  <StatusBadge status="Pending" tone="warning" />
                 )}
                 <p className="act-meta">Nonce {String(t.nonce)}</p>
               </div>

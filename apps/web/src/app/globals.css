@@ -552,44 +552,43 @@ progress {
   background: var(--border);
 }
 
-/* ---------- Status ---------- */
+/* ---------- Status ----------
+   UI 2.2: plain semantic text with a small outline icon (no fill, no dot).
+   Colours are the AA-on-white semantic tokens; icons are aria-hidden so the
+   label text stays the accessible name. */
 .status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 9px 2px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 550;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 580;
   white-space: nowrap;
-  line-height: 1.6;
+  line-height: 1.4;
 }
-.status::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
+.status svg {
+  flex: none;
 }
 .status-neutral {
-  background: var(--surface-3);
   color: var(--text-2);
 }
 .status-info {
-  background: var(--info-soft);
   color: var(--info);
 }
 .status-success {
-  background: var(--success-soft);
   color: var(--success);
 }
 .status-warning {
-  background: var(--warning-soft);
   color: var(--warning);
 }
 .status-danger {
-  background: var(--danger-soft);
   color: var(--danger);
+}
+/* Label-specific looks (tone classes stay for compatibility). */
+.status-look-active {
+  color: var(--brand);
+}
+.status-look-disputed {
+  color: var(--warning);
 }
 .chip {
   display: inline-flex;
@@ -1494,8 +1493,7 @@ a.row-title:hover {
   display: grid;
   gap: 12px;
   padding: 18px;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--brand);
+  border: 1.5px solid var(--brand);
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow-card);
@@ -1513,10 +1511,13 @@ a.row-title:hover {
   color: var(--text-2);
 }
 .next-step.neutral {
+  border-width: 1px;
   border-color: var(--border);
   background: var(--surface);
 }
 .next-step.warning {
+  border-width: 1px;
+  border-left-width: 3px;
   border-color: #efd9ae;
   border-left-color: var(--warning);
   background: var(--warning-soft);
@@ -2150,7 +2151,7 @@ a.row-title:hover {
   box-shadow: var(--shadow-card);
 }
 .ov-attention-active {
-  border-left: 3px solid var(--brand);
+  border: 1.5px solid var(--brand);
 }
 
 /* Solid brand summary (Overview balance, New project total). */
@@ -2404,5 +2405,151 @@ a.row-title:hover {
   .card-interactive:hover,
   .back-button:hover svg {
     transform: none;
+  }
+}
+
+/* ---------- UI 2.2: card hover, status text, role tags ----------
+   Hover feedback for standalone cards on hover-capable devices only.
+   - Whole-card links opt in with `.card-interactive` (1px lift, above).
+   - Plain information cards never move or change cursor: only their border
+     and shadow strengthen. Border width never changes (no layout shift).
+   - Nested cards, cards inside dialogs and the sticky summary columns
+     (`.pd-aside`, `.dp-aside`, `.pc-aside`) never transform; rows inside a
+     card keep their own background hover. */
+.panel,
+.ov-stats,
+.ov-attention-active,
+.ov-project-list,
+.jw-duty-grid > div,
+.jw-todo li,
+.dp-hero,
+.pd-next,
+.link-list {
+  transition:
+    border-color 180ms var(--ease),
+    box-shadow 180ms var(--ease);
+}
+.ov-balance,
+.pc-total {
+  transition: box-shadow 180ms var(--ease);
+}
+@media (hover: hover) {
+  .panel:hover,
+  .ov-stats:hover,
+  .ov-attention-active:hover,
+  .ov-project-list:hover,
+  .jw-duty-grid > div:hover,
+  .jw-todo li:hover,
+  .dp-hero:hover,
+  .pd-next:hover,
+  .link-list:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-card-hover);
+  }
+  /* Accent edges keep their colour while the rest of the border darkens. */
+  .ov-attention-active:hover,
+  .jw-duty-grid > .jw-duty-hot:hover,
+  .dp-hero-action:hover,
+  .pd-next--action:hover {
+    border-color: var(--brand);
+  }
+  .dp-hero-warning:hover {
+    border-color: #e3c48a;
+  }
+  /* Solid brand summaries: a slightly deeper brand shadow, no border. */
+  .ov-balance:hover,
+  .pc-total:hover {
+    box-shadow:
+      0 2px 4px rgba(19, 66, 54, 0.22),
+      0 10px 22px rgba(19, 66, 54, 0.18);
+  }
+  /* One level of elevation: nested and dialog cards stay flat. */
+  .panel .panel:hover,
+  .dialog .panel:hover,
+  .panel .link-list:hover,
+  .panel .pd-next:hover,
+  .panel .dp-hero:hover {
+    box-shadow: none;
+  }
+  /* Sticky summary columns scroll on their own and would clip a larger
+     shadow: border-only feedback there. */
+  .pd-aside .panel:hover,
+  .dp-aside .panel:hover,
+  .pc-aside .panel:hover {
+    box-shadow: var(--shadow-card);
+  }
+  /* Never lift inside sticky summary columns or dialogs. */
+  .pd-aside .card-interactive:hover,
+  .dp-aside .card-interactive:hover,
+  .pc-aside .card-interactive:hover,
+  .dialog .card-interactive:hover,
+  .panel .card-interactive:hover {
+    transform: none;
+  }
+}
+
+/* Marks the connected wallet in a list of addresses (e.g. jurors). */
+.you-tag {
+  display: inline-block;
+  margin-left: 2px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .ov-stats,
+  .ov-attention-active,
+  .ov-project-list,
+  .jw-duty-grid > div,
+  .jw-todo li,
+  .dp-hero,
+  .pd-next,
+  .link-list,
+  .ov-balance,
+  .pc-total {
+    transition: none;
+  }
+}
+
+/* Standalone-card lift (1px) on hover-capable devices with motion allowed.
+   Only top-level cards in the page column move. Excluded: anything nested in
+   a card, a dialog or a sticky column, and cards holding form fields (they
+   must stay still while someone types). No cursor change. */
+.panel,
+.ov-stats,
+.ov-balance,
+.ov-attention-active,
+.ov-project-list,
+.jw-duty-grid > div,
+.dp-hero,
+.pd-next,
+.link-list {
+  transition:
+    transform 180ms var(--ease),
+    border-color 180ms var(--ease),
+    box-shadow 180ms var(--ease);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(
+      .panel,
+      .ov-stats,
+      .ov-balance,
+      .ov-attention-active,
+      .ov-project-list,
+      .jw-duty-grid > div,
+      .dp-hero,
+      .pd-next,
+      .link-list
+    ):not(.panel *, .dialog *, .pd-aside *, .dp-aside *, .pc-aside *):not(
+      :has(input, textarea, select)
+    ):hover {
+    transform: translateY(-1px);
   }
 }

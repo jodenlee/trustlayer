@@ -29,7 +29,6 @@
 }
 .jw-hero-status .status {
   font-size: 13px;
-  padding: 3px 11px 3px 10px;
 }
 .jw-hero-title {
   font-size: 20px;
@@ -124,7 +123,7 @@
   overflow-wrap: anywhere;
 }
 .jw-duty-grid > .jw-duty-hot {
-  border-left: 3px solid var(--brand);
+  border: 1.5px solid var(--brand);
   background: var(--surface);
 }
 .jw-duty-grid > .jw-duty-hot dd {

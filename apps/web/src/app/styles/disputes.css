@@ -232,8 +232,7 @@
   background: var(--surface);
 }
 .dp-hero-action {
-  border-color: var(--border);
-  border-left: 3px solid var(--brand);
+  border: 1.5px solid var(--brand);
   background: var(--surface);
 }
 .dp-hero-warning {
@@ -524,19 +523,23 @@
   font-size: 13.5px;
   font-weight: 550;
 }
+/* Ballot state as plain text (UI 2.2): cast votes read in brand ink with a
+   check; "Not voted" stays neutral. */
 .dp-ballot {
   display: inline-flex;
-  padding: 2px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-3);
+  align-items: center;
+  gap: 5px;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 550;
   white-space: nowrap;
 }
+.dp-ballot svg {
+  flex: none;
+}
 .dp-ballot-cast {
-  background: var(--brand-soft);
   color: var(--brand-ink);
+  font-weight: 600;
 }
 .dp-activity {
   margin-top: var(--space-5);

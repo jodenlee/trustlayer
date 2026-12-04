@@ -119,22 +119,65 @@
   border-radius: var(--radius);
   background: var(--surface);
 }
-.ov-stats > div {
+.ov-stats > li {
   display: flex;
+  min-width: 0;
+}
+/* Whole row is one link: label, count and a chevron. */
+.ov-stat {
+  display: flex;
+  flex: 1;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-3) 0;
+  min-height: 48px;
+  margin: 2px calc(-1 * var(--space-3));
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: inherit;
+  transition: background-color 160ms var(--ease);
 }
-.ov-stats > div + div {
+.ov-stat:hover {
+  background: var(--surface-3);
+}
+.ov-stat:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.ov-stat-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ov-stat-chevron {
+  flex: none;
+  color: var(--text-3);
+  transition:
+    transform 160ms var(--ease),
+    color 160ms var(--ease);
+}
+.ov-stat:hover .ov-stat-chevron {
+  color: var(--text-2);
+  transform: translateX(2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ov-stat,
+  .ov-stat-chevron {
+    transition: none;
+  }
+  .ov-stat:hover .ov-stat-chevron {
+    transform: none;
+  }
+}
+.ov-stats > li + div {
   border-top: 1px solid var(--border);
 }
-.ov-stats dt {
+.ov-stat-label {
   font-size: 13px;
   color: var(--text-2);
 }
-.ov-stats dd {
+.ov-stat-value {
   font-size: 22px;
   font-weight: 650;
   letter-spacing: -0.02em;
@@ -146,7 +189,6 @@
   padding: var(--space-5);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: inset 3px 0 0 var(--brand);
 }
 .ov-attention .empty {
   padding: var(--space-5) var(--space-4);
@@ -336,22 +378,31 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     padding: var(--space-3) var(--space-2);
   }
-  .ov-stats > div {
+  .ov-stat {
     flex-direction: column-reverse;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: center;
     gap: 2px;
-    padding: var(--space-1) var(--space-1);
+    min-height: 64px;
+    margin: 0 2px;
+    padding: var(--space-2) var(--space-1);
     text-align: center;
   }
-  .ov-stats > div + div {
+  .ov-stat-value {
+    gap: 2px;
+  }
+  .ov-stat-chevron {
+    width: 14px;
+    height: 14px;
+  }
+  .ov-stats > li + div {
     border-top: 0;
     border-left: 1px solid var(--border);
   }
-  .ov-stats dt {
+  .ov-stat-label {
     font-size: 12px;
   }
-  .ov-stats dd {
+  .ov-stat-value {
     font-size: 20px;
   }
   .ov-attention-active {

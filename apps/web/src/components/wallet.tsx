@@ -27,35 +27,65 @@ export function walletNetwork(chainId?: number) {
           ? `Unsupported network (${chainId})`
           : "Not connected";
 }
-/** Injected wallets that actually expose a provider in this browser. */
+type InjectedFlags = {
+  isMetaMask?: boolean;
+  isBraveWallet?: boolean;
+  isRabby?: boolean;
+  isCoinbaseWallet?: boolean;
+};
+/** EIP-6963 MetaMask announcements (extension, Flask, mobile in-app browser). */
+const METAMASK_IDS = /^io\.metamask/;
+/**
+ * Injected wallets that actually expose a provider in this browser, and the
+ * one MetaMask connector to present. Prefers MetaMask's own EIP-6963
+ * announcement; otherwise the generic injected provider when it is MetaMask
+ * (e.g. MetaMask Mobile's in-app browser), excluding wallets that only
+ * imitate the `isMetaMask` flag. The connector architecture is unchanged.
+ */
 export function useInjectedConnectors() {
   const connectors = useConnectors();
-  const [available, setAvailable] = useState<Connector[] | null>(null);
+  const [state, setState] = useState<{
+    available: Connector[];
+    metaMask?: Connector;
+  } | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
     Promise.all(
       connectors.map(async (connector) => ({
         connector,
-        provider: await connector.getProvider().catch(() => undefined),
+        provider: (await connector.getProvider().catch(() => undefined)) as
+          InjectedFlags | undefined,
       })),
     ).then((results) => {
-      if (!cancelled)
-        setAvailable(
-          results
-            .filter((result) => result.provider)
-            .map((result) => result.connector),
-        );
+      if (cancelled) return;
+      const present = results.filter((result) => result.provider);
+      const announced = present.find((r) => METAMASK_IDS.test(r.connector.id));
+      const flagged = present.find(
+        ({ provider }) =>
+          provider?.isMetaMask &&
+          !provider.isBraveWallet &&
+          !provider.isRabby &&
+          !provider.isCoinbaseWallet,
+      );
+      setState({
+        available: present.map((result) => result.connector),
+        metaMask: (announced ?? flagged)?.connector,
+      });
     });
     return () => {
       cancelled = true;
     };
   }, [connectors, attempt]);
   const recheck = useCallback(() => {
-    setAvailable(null);
+    setState(null);
     setAttempt((n) => n + 1);
   }, []);
-  return { available, recheck };
+  return {
+    available: state?.available ?? null,
+    metaMask: state?.metaMask,
+    recheck,
+  };
 }
 /** Disconnect the app's wallet connection and drop cached chain reads. */
 export function useWalletDisconnect() {

@@ -102,7 +102,7 @@ async function setup(page: Page, rejected = false, deferSigning = false) {
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fsettings/);
   await page
-    .getByRole("button", { name: "Connect wallet", exact: true })
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: "Sign in with Ethereum", exact: true }),

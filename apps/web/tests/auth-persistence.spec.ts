@@ -42,7 +42,7 @@ test.describe("wallet and SIWE refresh persistence", () => {
     await page.goto("/settings");
     await expect(page).toHaveURL(/\/sign-in\?next=%2Fsettings/);
     await page
-      .getByRole("button", { name: "Connect wallet", exact: true })
+      .getByRole("button", { name: "Connect with MetaMask", exact: true })
       .click();
     await expect(signInButton(page)).toBeEnabled();
   }
@@ -193,7 +193,7 @@ test.describe("wallet and SIWE refresh persistence", () => {
     await expect.poll(backend.reads).toBeGreaterThan(reads);
     await onSignIn(page);
     await expect(
-      page.getByRole("button", { name: "Connect wallet", exact: true }),
+      page.getByRole("button", { name: "Connect with MetaMask", exact: true }),
     ).toBeVisible();
     expect(backend.logouts()).toBe(0);
     expect(
@@ -217,7 +217,7 @@ test.describe("wallet and SIWE refresh persistence", () => {
     await onSignIn(page);
     await page.reload();
     await expect(
-      page.getByRole("button", { name: "Connect wallet", exact: true }),
+      page.getByRole("button", { name: "Connect with MetaMask", exact: true }),
     ).toBeVisible();
     await expect(page.getByLabel("Display name")).toHaveCount(0);
     expect(

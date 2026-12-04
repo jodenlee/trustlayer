@@ -53,7 +53,7 @@ async function shot(page: Page, info: TestInfo, name: string) {
 async function visit(page: Page, url: string) {
   await page.goto(url);
   const connect = page.getByRole("button", {
-    name: "Connect wallet",
+    name: "Connect with MetaMask",
     exact: true,
   });
   await expect(page.getByRole("main").or(connect).first()).toBeVisible();
@@ -92,10 +92,111 @@ test("sign-in", async ({ page }, info) => {
   await installAuth(page);
   await escrowRpc().install(page);
   await page.goto("/sign-in");
+  const connect = page.getByRole("button", {
+    name: "Connect with MetaMask",
+    exact: true,
+  });
+  await expect(connect).toBeVisible();
+  // Brand heading is the logo + wordmark; one generic injected option only.
   await expect(
-    page.getByRole("button", { name: "Connect wallet", exact: true }),
+    page.getByRole("heading", { level: 1, name: "TrustLayer" }),
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: /Injected/ })).toHaveCount(0);
+  const art = page.locator(".si-art");
+  if (await art.isVisible()) {
+    // Decorative pattern: hidden from assistive tech, never intercepts
+    // input, confined to the left column, no hard divider.
+    await expect(art).toHaveAttribute("aria-hidden", "true");
+    expect(await art.evaluate((e) => getComputedStyle(e).pointerEvents)).toBe(
+      "none",
+    );
+    const artBox = (await art.boundingBox())!;
+    const mainBox = (await page.getByRole("main").boundingBox())!;
+    expect(artBox.x + artBox.width).toBeLessThanOrEqual(mainBox.x + 1);
+    expect(
+      await art.evaluate((e) => getComputedStyle(e).borderRightWidth),
+    ).toBe("0px");
+    expect(
+      await page
+        .locator(".si-art-fine")
+        .evaluate((e) => getComputedStyle(e).animationName),
+    ).toBe("si-drift-fine");
+  }
+  // A normal first-time sign-in shows no session notice.
+  await expect(page.locator(".si-session")).toHaveCount(0);
   await shot(page, info, "01-sign-in");
+  // Connected state: the next action is Sign in with Ethereum, with the same
+  // icon box and height as the MetaMask button.
+  const connectBox = (await connect.boundingBox())!;
+  const connectIcon = (await connect.locator(".si-btn-icon").boundingBox())!;
+  await connect.click();
+  const signButton = page.getByRole("button", {
+    name: "Sign in with Ethereum",
+    exact: true,
+  });
+  await expect(signButton).toBeVisible();
+  const signBox = (await signButton.boundingBox())!;
+  const signIcon = (await signButton.locator(".si-btn-icon").boundingBox())!;
+  expect(signBox.height).toBeCloseTo(connectBox.height, 0);
+  expect(signBox.width).toBeCloseTo(connectBox.width, 0);
+  expect(signIcon.width).toBeCloseTo(connectIcon.width, 0);
+  expect(signIcon.height).toBeCloseTo(connectIcon.height, 0);
+  // The sign-in explanation now lives only in About & security.
+  await expect(page.getByText(/one-time message/)).toBeHidden();
+  await shot(page, info, "01b-sign-in-connected");
+  // Returning after a session ended: compact notice; dismissing only hides it.
+  await page.goto("/sign-in?next=%2Fdashboard&ended=1");
+  const notice = page
+    .getByRole("status")
+    .filter({ hasText: "Sign-in required" });
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText("Sign in again to continue.");
+  await shot(page, info, "01c-sign-in-session-ended");
+  await notice.getByRole("button", { name: "Dismiss notice" }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(page).toHaveURL(/\/sign-in/);
+  await expect(
+    page
+      .getByRole("button", { name: "Sign in with Ethereum", exact: true })
+      .or(connect),
+  ).toBeVisible();
+  // Reduced motion leaves a static pattern.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  if (await art.isVisible())
+    expect(
+      await page
+        .locator(".si-art-fine")
+        .evaluate((e) => getComputedStyle(e).animationName),
+    ).toBe("none");
+});
+
+test("card hover lifts interactive cards without shifting layout", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "desktop", "Hover needs a fine pointer.");
+  const state = escrowRpc({ state: 2, milestoneState: 1 });
+  await enter(page, state, "/settings");
+  const shortcut = page
+    .getByRole("navigation", { name: "Account shortcuts" })
+    .getByRole("link", { name: "Transactions", exact: true });
+  const before = (await shortcut.boundingBox())!;
+  const layout = await page.evaluate(
+    () => document.documentElement.scrollHeight,
+  );
+  await page.mouse.move(before.x + 20, before.y + before.height / 2);
+  await page.waitForTimeout(250);
+  // Visual-only change: no reflow of the document.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(
+    layout,
+  );
+  await shot(page, info, "14-hover-profile");
+  await visit(page, "/dashboard");
+  const project = page.locator(".ov-project").first();
+  await expect(project).toBeVisible();
+  const box = (await project.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(250);
+  await shot(page, info, "15-hover-overview");
 });
 
 test("client workspace pages", async ({ page }, info) => {
@@ -223,6 +324,8 @@ for (const width of [360, 430, 768, 1024]) {
         info.project.name !== "mobile",
         "Narrow widths use the mobile project.",
       );
+      // Nine full page loads, each re-verifying the wallet session.
+      test.setTimeout(120_000);
       const state = arbitrationRpc({ opened: true });
       await enter(page, state, "/dashboard");
       await shot(page, info, `w${width}-overview`);

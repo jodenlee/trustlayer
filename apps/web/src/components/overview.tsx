@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   BadgeCheck,
+  ChevronRight,
   Coins,
   FileUp,
   Gavel,
@@ -193,8 +194,8 @@ function Attention({
   );
 }
 const roleLabel = {
-  Client: "You’re the client",
-  Freelancer: "You’re the freelancer",
+  Client: "Client",
+  Freelancer: "Freelancer",
   Viewer: "Viewer",
 };
 function ProjectRow({
@@ -349,20 +350,41 @@ export function Overview() {
               </Link>
             </div>
           </div>
-          <dl className="ov-stats">
-            <div>
-              <dt>Active projects</dt>
-              <dd>{loaded ? active : "—"}</dd>
-            </div>
-            <div>
-              <dt>Completed</dt>
-              <dd>{loaded ? completed : "—"}</dd>
-            </div>
-            <div>
-              <dt>Open disputes</dt>
-              <dd>{casesLoaded ? openCases : "—"}</dd>
-            </div>
-          </dl>
+          {/* Each figure opens the list pre-filtered to exactly what it
+              counts (same status tests), even when the count is zero. */}
+          <ul className="ov-stats" aria-label="Summary">
+            {[
+              {
+                label: "Active projects",
+                value: loaded ? active : "—",
+                href: "/projects?status=active",
+              },
+              {
+                label: "Completed",
+                value: loaded ? completed : "—",
+                href: "/projects?status=completed",
+              },
+              {
+                label: "Open disputes",
+                value: casesLoaded ? openCases : "—",
+                href: "/disputes?stage=open",
+              },
+            ].map((stat) => (
+              <li key={stat.label}>
+                <Link className="ov-stat" href={stat.href}>
+                  <span className="ov-stat-label">{stat.label}</span>
+                  <span className="ov-stat-value">
+                    {stat.value}
+                    <ChevronRight
+                      size={16}
+                      className="ov-stat-chevron"
+                      aria-hidden="true"
+                    />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
         {balance.deployment.ready && balance.isError && (
           <p role="alert" aria-label="Token read error" className="form-error">

@@ -52,7 +52,7 @@ for (const [path] of protectedRoutes)
       `/sign-in?next=${encodeURIComponent(`${path}?tab=1`)}`,
     );
     await expect(
-      page.getByRole("heading", { name: "Sign in to TrustLayer" }),
+      page.getByRole("heading", { name: "Sign in", exact: true }),
     ).toBeVisible();
     await expect(page.getByRole("navigation")).toHaveCount(0);
   });
@@ -71,7 +71,7 @@ test("sign-in page renders cleanly and never signs automatically", async ({
   await installAuth(page);
   await page.goto("/sign-in");
   await page
-    .getByRole("button", { name: "Connect wallet", exact: true })
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: "Sign in with Ethereum", exact: true }),
@@ -156,7 +156,7 @@ test("rejected signature is explained and nothing is signed in", async ({
   const auth = await installAuth(page, { exposeSigner: false });
   await page.goto("/dashboard");
   await page
-    .getByRole("button", { name: "Connect wallet", exact: true })
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Sign in with Ethereum", exact: true })
@@ -172,7 +172,7 @@ test("missing wallet extension shows setup guidance", async ({ page }) => {
   await installAuth(page);
   await page.goto("/sign-in");
   await expect(
-    page.getByRole("heading", { name: "No browser wallet found" }),
+    page.getByRole("heading", { name: "MetaMask not found" }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Sign in with Ethereum" }),
@@ -185,7 +185,7 @@ test("wrong network must be switched before signing in", async ({ page }) => {
   await installAuth(page);
   await page.goto("/sign-in");
   await page
-    .getByRole("button", { name: "Connect wallet", exact: true })
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
     .click();
   await expect(page.getByText(/Your wallet is on Sepolia/)).toBeVisible();
   await page.getByRole("button", { name: "Switch to Hardhat Local" }).click();
@@ -202,7 +202,7 @@ test("unconfigured backend blocks sign-in with a clear message", async ({
   await installAuth(page, { configured: false });
   await page.goto("/sign-in");
   await page
-    .getByRole("button", { name: "Connect wallet", exact: true })
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
     .click();
   await expect(
     page.getByRole("alert", { name: "Backend setup" }),
@@ -218,7 +218,9 @@ test("switching wallet accounts ends the session and keeps the destination", asy
   await signIn(page, "/settings");
   await page.evaluate((next) => window.__testWallet.account(next), accountB);
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fsettings&ended=1/);
-  await expect(page.getByText(/Your session ended/)).toBeVisible();
+  await expect(
+    page.getByRole("status").getByText("Sign-in required"),
+  ).toBeVisible();
   expect(auth.logouts()).toBeGreaterThan(0);
   await completeSignIn(page, "/settings");
   expect(auth.sessionFor()).toBe(accountB.toLowerCase());
@@ -272,7 +274,7 @@ test("a stale session cookie cannot unlock pages or cause a redirect loop", asyn
   await page.goto("/juror");
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fjuror/);
   await expect(
-    page.getByRole("heading", { name: "Sign in to TrustLayer" }),
+    page.getByRole("heading", { name: "Sign in", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Jury" })).toHaveCount(0);
 });
@@ -285,7 +287,7 @@ test("post-sign-in destinations cannot leave the application", async ({
   await installAuth(page);
   await page.goto("/sign-in?next=https%3A%2F%2Fevil.example%2F");
   await page
-    .getByRole("button", { name: "Connect wallet", exact: true })
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
     .click();
   await completeSignIn(page, "/dashboard");
 });
@@ -412,7 +414,7 @@ test("capture sign-in and workspace for visual review", async ({
     fullPage: true,
   });
   await page
-    .getByRole("button", { name: "Connect wallet", exact: true })
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
     .click();
   await page.screenshot({
     path: testInfo.outputPath("sign-in-connected.png"),

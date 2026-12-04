@@ -237,7 +237,7 @@ export async function signIn(page: Page, path = "/dashboard") {
   await page.goto(path);
   await expect(page).toHaveURL(/\/sign-in/);
   await page
-    .getByRole("button", { name: "Connect wallet", exact: true })
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
     .click();
   await completeSignIn(page, path);
 }

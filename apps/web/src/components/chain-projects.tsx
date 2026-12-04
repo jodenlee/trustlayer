@@ -2,6 +2,7 @@
 import { projectLabel } from "@/lib/display-ids";
 import Link from "next/link";
 import { useState } from "react";
+import { useUrlFilter } from "@/lib/url-filter";
 import { ChevronRight, Plus, RefreshCw, Search } from "lucide-react";
 import { useWalletProjects } from "@/lib/blockchain/hooks/use-projects";
 import { useVerifiedDeployment } from "@/lib/blockchain/hooks/use-protocol";
@@ -54,8 +55,8 @@ export function useProjectNames(projects: ChainProject[]) {
   );
 }
 const roleLabel = {
-  Client: "You’re the client",
-  Freelancer: "You’re the freelancer",
+  Client: "Client",
+  Freelancer: "Freelancer",
   Viewer: "Viewer",
 };
 
@@ -215,8 +216,7 @@ const ROLE_FILTERS = ["Any role", "Client", "Freelancer"] as const;
 export function ChainProjects() {
   const data = useWalletProjects();
   const [search, setSearch] = useState("");
-  const [filter, setFilter] =
-    useState<(typeof FILTERS)[number]>("All projects");
+  const [filter, setFilter] = useUrlFilter("status", FILTERS, "All projects");
   const [role, setRole] = useState<(typeof ROLE_FILTERS)[number]>("Any role");
   const { deployment } = data;
   const items = data.projects;
@@ -302,7 +302,7 @@ export function ChainProjects() {
                   aria-pressed={role === r}
                   onClick={() => setRole(r)}
                 >
-                  {r === "Any role" ? "Any role" : `As ${r.toLowerCase()}`}
+                  {r}
                 </button>
               ))}
             </div>
