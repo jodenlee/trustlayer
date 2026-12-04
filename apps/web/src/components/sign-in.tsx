@@ -11,6 +11,7 @@ import { ExternalLink, RotateCcw, X } from "lucide-react";
 import { BrandMark } from "./brand";
 import { MetaMaskLogo } from "./metamask-logo";
 import { EthereumLogo } from "./ethereum-logo";
+import { WalletIdentity } from "./network-identity";
 import { useBackendAuth } from "./auth-provider";
 import {
   SwitchNetworkButton,
@@ -20,7 +21,7 @@ import {
 } from "./wallet";
 import { Button, LoadingRow, Notice } from "./ui";
 import { localChain } from "@/lib/blockchain/config";
-import { describeError, shortenAddress } from "@/lib/blockchain/errors";
+import { describeError } from "@/lib/blockchain/errors";
 import { safeDestination } from "@/lib/auth-routing";
 import { REPOSITORY_URL } from "@/lib/links";
 
@@ -93,11 +94,10 @@ export function SignIn() {
               : "sign";
 
   const account = connected ? (
-    <p className="si-account">
-      <span className="si-account-dot" aria-hidden="true" />
-      {shortenAddress(connection.address!)} ·{" "}
-      {walletNetwork(connection.chainId)}
-    </p>
+    <WalletIdentity
+      address={connection.address!}
+      chainId={connection.chainId}
+    />
   ) : null;
   const installLink = (
     <a

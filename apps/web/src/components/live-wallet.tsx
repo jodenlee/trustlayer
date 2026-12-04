@@ -21,7 +21,7 @@ import {
 import { Money } from "./money";
 import { useUi } from "./providers";
 import { useBackendAuth } from "./auth-provider";
-import { walletNetwork } from "./wallet";
+import { NetworkIdentity } from "./network-identity";
 
 /** Signed-in wallet, network verification, balance and session controls. */
 export function WalletSummary() {
@@ -46,9 +46,13 @@ export function WalletSummary() {
             },
             {
               label: "Network",
-              value: connection.isConnected
-                ? walletNetwork(connection.chainId)
-                : "Not connected",
+              value: (
+                <NetworkIdentity
+                  chainId={connection.chainId}
+                  connected={connection.isConnected}
+                  long
+                />
+              ),
             },
             {
               label: "Deployment",

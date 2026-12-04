@@ -37,7 +37,9 @@ test("connection reads real-provider data, displays metadata, and disconnect cle
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(page.getByTestId("live-balance")).toHaveCount(0);
   await connect(page);
-  await expect(page.getByText(/0x1111…1111 · Hardhat Local/)).toBeVisible();
+  const identity = page.getByRole("group", { name: "Connected wallet" });
+  await expect(identity).toContainText("0x1111…1111");
+  await expect(identity).toContainText("Hardhat Local");
   expect(
     await page.evaluate(() =>
       window.__testWallet.calls.filter((method) =>
