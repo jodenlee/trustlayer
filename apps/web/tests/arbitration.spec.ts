@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { navigate } from "./navigation";
 import {
   arbitrationRpc,
   jurorA,
@@ -72,9 +73,7 @@ async function review(page: Page, title: string) {
 }
 async function confirmed(page: Page, title: string) {
   const dialog = await review(page, title);
-  await expect(
-    dialog.getByRole("button", { name: "Confirmed", exact: true }),
-  ).toBeVisible();
+  await expect(dialog.getByTestId("tx-success")).toBeVisible();
   await dialog
     .getByRole("button", { name: "Close dialog", exact: true })
     .click();
@@ -361,19 +360,7 @@ test("assigned juror claims a fixed reward once and history records the actual c
   await expect(
     page.getByRole("button", { name: "Claim 4 mUSD reward", exact: true }),
   ).toHaveCount(0);
-  if (
-    await page
-      .getByRole("button", { name: "Open navigation", exact: true })
-      .isVisible()
-  )
-    await page
-      .getByRole("button", { name: "Open navigation", exact: true })
-      .click();
-  await page
-    .getByRole("navigation", { name: "Workspace navigation", exact: true })
-    .filter({ visible: true })
-    .getByRole("link", { name: "Transactions", exact: true })
-    .click();
+  await navigate(page, "Transactions");
   await expect(
     page.getByText("Juror reward claimed", { exact: true }),
   ).toBeVisible();
@@ -483,9 +470,7 @@ test("pending vote keeps its hash through verification and cannot be submitted t
   });
   expect(state.writes).toEqual(["castVote"]);
   state.defer(false);
-  await expect(
-    dialog.getByRole("button", { name: "Confirmed", exact: true }),
-  ).toBeVisible();
+  await expect(dialog.getByTestId("tx-success")).toBeVisible();
 });
 
 test("fresh vote preflight rejects a deadline that expires while review is open", async ({
@@ -538,7 +523,7 @@ test("assigned jurors read the verified dispute reason in the case record", asyn
   const record = page.getByRole("article", { name: "Dispute reason" });
   await expect(record).toContainText("export feature is missing");
   await expect(record.getByTestId("integrity")).toContainText(
-    "matches the fingerprint recorded on-chain",
+    "Integrity verified · matches the on-chain fingerprint",
   );
   // Raw IDs stay in routes and contract calls; people see Dispute #1.
   await expect(

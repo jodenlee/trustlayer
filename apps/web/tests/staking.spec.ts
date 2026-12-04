@@ -46,9 +46,7 @@ async function review(page: Page, title: string) {
 }
 async function confirmed(page: Page, title: string) {
   const dialog = await review(page, title);
-  await expect(
-    dialog.getByRole("button", { name: "Confirmed", exact: true }),
-  ).toBeVisible();
+  await expect(dialog.getByTestId("tx-success")).toBeVisible();
   await dialog
     .getByRole("button", { name: "Close dialog", exact: true })
     .click();
@@ -111,7 +109,7 @@ test("an existing allowance survives a refresh, and replacing it needs a confirm
   // The session may be restored directly, or the sign-in page may need the
   // wallet reconnected first; either way the page reads the chain afresh.
   const connect = page.getByRole("button", {
-    name: "Connect wallet",
+    name: "Connect with MetaMask",
     exact: true,
   });
   const sign = page.getByRole("button", {
@@ -229,6 +227,69 @@ test("a rejected signature or failed approval leaves the allowance unchanged", a
     .getByRole("button", { name: "Close dialog", exact: true })
     .click();
   await expect(allowanceShown(page)).toContainText("0.00");
+});
+
+test("an unregistered wallet sees Become a juror first; after registering it is replaced by the stake action", async ({
+  page,
+}) => {
+  const state = arbitrationRpc({ jurorsReady: false });
+  await installWallet(page, { forwardRpc: true, account: jurorA });
+  await installAuth(page);
+  await state.install(page);
+  await signIn(page, "/juror");
+  const register = page.getByRole("region", { name: "Become a juror" });
+  const status = page.getByRole("region", { name: "Juror status" });
+  await expect(register).toBeVisible();
+  await expect(
+    register.getByRole("heading", { name: "Become a juror" }),
+  ).toBeVisible();
+  await expect(register).toContainText("100.00");
+  await expect(page.getByText("GET STARTED")).toHaveCount(0);
+  // Registration comes before the staking overview.
+  expect(
+    await register.evaluate(
+      (r, s) =>
+        !!(r.compareDocumentPosition(s!) & Node.DOCUMENT_POSITION_FOLLOWING),
+      await status.elementHandle(),
+    ),
+  ).toBe(true);
+  // Full brand outline, no left accent.
+  const border = await register.evaluate((r) => {
+    const s = getComputedStyle(r);
+    return [s.borderLeftWidth, s.borderTopWidth, s.borderLeftColor];
+  });
+  expect(border[0]).toBe(border[1]);
+  expect(border[2]).toBe("rgb(31, 92, 77)");
+  await confirmed(page, "Register as juror");
+  // Registered but not yet eligible: no registration card; Add stake first.
+  await expect(register).toHaveCount(0);
+  await expect(page.getByText("Not eligible", { exact: true })).toBeVisible();
+  const addStake = status.getByRole("link", { name: "Add stake" });
+  await expect(addStake).toBeVisible();
+  await addStake.click();
+  await expect(page).toHaveURL(/#manage-stake$/);
+  await expect(
+    page.getByRole("region", { name: "Manage stake" }),
+  ).toBeInViewport();
+});
+
+test("a registered, eligible juror sees no registration card or stake prompt", async ({
+  page,
+}) => {
+  const state = arbitrationRpc();
+  await open(page, state);
+  await expect(page.getByText("Eligible", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Become a juror" }),
+  ).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("region", { name: "Juror status" })
+      .getByRole("link", { name: "Add stake" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "Manage stake" }),
+  ).toBeVisible();
 });
 
 test("eligibility still requires 100 mUSD of available stake", async ({

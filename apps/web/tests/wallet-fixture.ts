@@ -272,11 +272,6 @@ export async function installRpc(
 }
 export async function connectWallet(page: Page) {
   await page
-    .getByRole("button", { name: "Connect wallet", exact: true })
-    .first()
-    .click();
-  await page
-    .getByRole("dialog", { name: "Wallet connection", exact: true })
-    .getByRole("button", { name: "Connect Injected", exact: true })
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
     .click();
 }

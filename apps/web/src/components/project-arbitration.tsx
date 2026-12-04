@@ -64,7 +64,7 @@ export function ProjectArbitration({
     );
   if (view.existing[0])
     return (
-      <p className="small">
+      <p className="small pd-dispute-link">
         <Link className="text-link" href={`/disputes/${view.existing[1]}`}>
           View {disputeLabel(view.existing[1])}
         </Link>
@@ -77,6 +77,7 @@ export function ProjectArbitration({
   const approval = view.allowance < DISPUTE_FEE;
   return (
     <Disclosure
+      className="pd-dispute"
       summary="Problem with this milestone? Open a dispute"
       hint={`Until ${chainDate(project.milestones[index].reviewEnd)}`}
     >
@@ -89,6 +90,7 @@ export function ProjectArbitration({
           vote.
         </p>
         <KeyValue
+          className="pd-dispute-figures"
           items={[
             { label: "Your balance", value: <Money amount={view.balance} /> },
             {

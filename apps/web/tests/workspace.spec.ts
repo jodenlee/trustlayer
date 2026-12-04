@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { navigate } from "./navigation";
 import { installRpc, installWallet } from "./wallet-fixture";
 import {
   completeSignIn,
@@ -16,7 +17,7 @@ const protectedRoutes = [
   ["/disputes", "Disputes"],
   ["/juror", "Jury"],
   ["/transactions", "Transactions"],
-  ["/settings", "Settings"],
+  ["/settings", "Profile"],
 ] as const;
 
 function noOverflow(page: Page) {
@@ -51,7 +52,7 @@ for (const [path] of protectedRoutes)
       `/sign-in?next=${encodeURIComponent(`${path}?tab=1`)}`,
     );
     await expect(
-      page.getByRole("heading", { name: "Sign in to TrustLayer" }),
+      page.getByRole("heading", { name: "Sign in", exact: true }),
     ).toBeVisible();
     await expect(page.getByRole("navigation")).toHaveCount(0);
   });
@@ -70,7 +71,7 @@ test("sign-in page renders cleanly and never signs automatically", async ({
   await installAuth(page);
   await page.goto("/sign-in");
   await page
-    .getByRole("button", { name: "Connect wallet", exact: true })
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: "Sign in with Ethereum", exact: true }),
@@ -139,7 +140,7 @@ test("restoration waits for the wallet before deciding", async ({ page }) => {
   await expect(page).toHaveURL(/\/settings$/);
   await page.evaluate(() => window.__testWallet.resumeReconnection());
   await expect(
-    page.getByRole("heading", { name: "Settings", exact: true }),
+    page.getByRole("heading", { name: "Profile", exact: true }),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/settings$/);
 });
@@ -155,7 +156,7 @@ test("rejected signature is explained and nothing is signed in", async ({
   const auth = await installAuth(page, { exposeSigner: false });
   await page.goto("/dashboard");
   await page
-    .getByRole("button", { name: "Connect wallet", exact: true })
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Sign in with Ethereum", exact: true })
@@ -171,7 +172,7 @@ test("missing wallet extension shows setup guidance", async ({ page }) => {
   await installAuth(page);
   await page.goto("/sign-in");
   await expect(
-    page.getByRole("heading", { name: "No browser wallet found" }),
+    page.getByRole("heading", { name: "MetaMask not found" }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Sign in with Ethereum" }),
@@ -184,7 +185,7 @@ test("wrong network must be switched before signing in", async ({ page }) => {
   await installAuth(page);
   await page.goto("/sign-in");
   await page
-    .getByRole("button", { name: "Connect wallet", exact: true })
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
     .click();
   await expect(page.getByText(/Your wallet is on Sepolia/)).toBeVisible();
   await page.getByRole("button", { name: "Switch to Hardhat Local" }).click();
@@ -201,7 +202,7 @@ test("unconfigured backend blocks sign-in with a clear message", async ({
   await installAuth(page, { configured: false });
   await page.goto("/sign-in");
   await page
-    .getByRole("button", { name: "Connect wallet", exact: true })
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
     .click();
   await expect(
     page.getByRole("alert", { name: "Backend setup" }),
@@ -217,7 +218,9 @@ test("switching wallet accounts ends the session and keeps the destination", asy
   await signIn(page, "/settings");
   await page.evaluate((next) => window.__testWallet.account(next), accountB);
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fsettings&ended=1/);
-  await expect(page.getByText(/Your session ended/)).toBeVisible();
+  await expect(
+    page.getByRole("status").getByText("Sign-in required"),
+  ).toBeVisible();
   expect(auth.logouts()).toBeGreaterThan(0);
   await completeSignIn(page, "/settings");
   expect(auth.sessionFor()).toBe(accountB.toLowerCase());
@@ -230,11 +233,11 @@ test("explicit sign-out returns to sign-in and does not re-sign", async ({
   await installRpc(page);
   const auth = await installAuth(page);
   await signIn(page, "/dashboard");
-  if (testInfo.project.name !== "desktop")
-    await page.getByRole("button", { name: "Open navigation" }).click();
+  if (testInfo.project.name !== "desktop") await navigate(page, "Profile");
   await page
     .getByRole("button", { name: "Sign out", exact: true })
     .filter({ visible: true })
+    .first()
     .click();
   await expect(page).toHaveURL("/sign-in");
   await expect(
@@ -271,7 +274,7 @@ test("a stale session cookie cannot unlock pages or cause a redirect loop", asyn
   await page.goto("/juror");
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fjuror/);
   await expect(
-    page.getByRole("heading", { name: "Sign in to TrustLayer" }),
+    page.getByRole("heading", { name: "Sign in", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Jury" })).toHaveCount(0);
 });
@@ -284,22 +287,17 @@ test("post-sign-in destinations cannot leave the application", async ({
   await installAuth(page);
   await page.goto("/sign-in?next=https%3A%2F%2Fevil.example%2F");
   await page
-    .getByRole("button", { name: "Connect wallet", exact: true })
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
     .click();
   await completeSignIn(page, "/dashboard");
 });
 
-test("navigation is usable on this viewport", async ({ page }, testInfo) => {
+test("navigation is usable on this viewport", async ({ page }) => {
   await installWallet(page);
   await installRpc(page);
   await installAuth(page);
   await signIn(page, "/dashboard");
-  if (testInfo.project.name !== "desktop")
-    await page.getByRole("button", { name: "Open navigation" }).click();
-  const navigation = page
-    .getByRole("navigation", { name: "Workspace navigation" })
-    .filter({ visible: true });
-  await navigation.getByRole("link", { name: "Projects", exact: true }).click();
+  await navigate(page, "Projects");
   await expect(page).toHaveURL(/\/projects$/);
   await expect(
     page.getByRole("heading", { name: "No on-chain projects yet" }),
@@ -373,7 +371,7 @@ test("milestone form enforces the one-to-five range", async ({ page }) => {
 
 test("profile name and token precision preferences apply across pages", async ({
   page,
-}, testInfo) => {
+}) => {
   await installWallet(page);
   await installRpc(page, { decimals: 6 });
   await installAuth(page);
@@ -382,13 +380,7 @@ test("profile name and token precision preferences apply across pages", async ({
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect(page.getByText("Profile saved.")).toBeVisible();
   await page.getByLabel("Full token precision").check();
-  if (testInfo.project.name !== "desktop")
-    await page.getByRole("button", { name: "Open navigation" }).click();
-  await page
-    .getByRole("navigation", { name: "Workspace navigation" })
-    .filter({ visible: true })
-    .getByRole("link", { name: "Overview" })
-    .click();
+  await navigate(page, "Overview");
   await expect(
     page.getByRole("heading", { name: "Welcome back, Taylor" }),
   ).toBeVisible();
@@ -422,7 +414,7 @@ test("capture sign-in and workspace for visual review", async ({
     fullPage: true,
   });
   await page
-    .getByRole("button", { name: "Connect wallet", exact: true })
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
     .click();
   await page.screenshot({
     path: testInfo.outputPath("sign-in-connected.png"),
@@ -437,7 +429,7 @@ test("capture sign-in and workspace for visual review", async ({
     ["disputes", "/disputes", "Disputes"],
     ["jury", "/juror", "Jury"],
     ["transactions", "/transactions", "Transactions"],
-    ["settings", "/settings", "Settings"],
+    ["settings", "/settings", "Profile"],
   ] as const) {
     await page.goto(route);
     await expect(

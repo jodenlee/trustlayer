@@ -1,6 +1,5 @@
 "use client";
 import { useConnection } from "wagmi";
-import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { CONTRACT_NAMES } from "@trustlayer/contracts/metadata";
 import { localChain } from "@/lib/blockchain/config";
@@ -29,7 +28,6 @@ export function WalletSummary() {
   const connection = useConnection();
   const { openWallet } = useUi();
   const auth = useBackendAuth();
-  const router = useRouter();
   const balance = useTokenBalance();
   const { deployment, token } = balance;
   return (
@@ -90,17 +88,6 @@ export function WalletSummary() {
               Refresh balance
             </Button>
           )}
-          <Button
-            variant="ghost"
-            className="ml-auto"
-            disabled={auth.busy}
-            onClick={async () => {
-              await auth.logout();
-              router.replace("/sign-in");
-            }}
-          >
-            Sign out
-          </Button>
         </div>
       </CardBody>
     </Card>

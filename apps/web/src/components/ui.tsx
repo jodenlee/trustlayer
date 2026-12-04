@@ -2,12 +2,18 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
+  Activity,
+  AlertCircle,
   AlertTriangle,
   ArrowRight,
   Check,
   CheckCircle2,
+  CircleSlash,
+  Clock,
   Copy,
+  Gavel,
   Info,
+  Scale,
   XCircle,
 } from "lucide-react";
 import type {
@@ -17,7 +23,7 @@ import type {
   TextareaHTMLAttributes,
 } from "react";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "danger-outline";
 export function Button({
   variant = "primary",
   size,
@@ -180,10 +186,8 @@ export function Field({
     </div>
   );
 }
-const tones: Record<
-  string,
-  "neutral" | "info" | "success" | "warning" | "danger"
-> = {
+type StatusTone = "neutral" | "info" | "success" | "warning" | "danger";
+const tones: Record<string, StatusTone> = {
   Completed: "success",
   Settled: "success",
   Approved: "success",
@@ -204,9 +208,62 @@ const tones: Record<
   Disputed: "danger",
   Failed: "danger",
 };
-export function StatusBadge({ status }: { status: string }) {
+/**
+ * Visual treatment per label (UI 2.2): restrained text colour plus a small
+ * outline icon. Labels and tones are unchanged; `active` and `disputed` only
+ * pick a calmer colour than their tone class would.
+ */
+const statusLooks: Record<
+  string,
+  { icon: typeof Clock; look?: "active" | "disputed" }
+> = {
+  Completed: { icon: CheckCircle2 },
+  Settled: { icon: CheckCircle2 },
+  Approved: { icon: CheckCircle2 },
+  Confirmed: { icon: CheckCircle2 },
+  Eligible: { icon: CheckCircle2 },
+  Finalized: { icon: CheckCircle2 },
+  Active: { icon: Activity, look: "active" },
+  "Voting open": { icon: Clock },
+  "In review": { icon: Clock },
+  Submitted: { icon: Clock },
+  "Awaiting acceptance": { icon: Clock },
+  "Response window": { icon: Clock },
+  "Ready to finalize": { icon: Gavel },
+  Pending: { icon: Clock },
+  Unfunded: { icon: Clock },
+  Closed: { icon: CircleSlash },
+  "Not eligible": { icon: CircleSlash },
+  Disputed: { icon: Scale, look: "disputed" },
+  Failed: { icon: XCircle },
+};
+const toneIcons: Partial<Record<StatusTone, typeof Clock>> = {
+  success: CheckCircle2,
+  warning: Clock,
+  danger: AlertCircle,
+};
+export function StatusBadge({
+  status,
+  tone,
+  icon,
+  title,
+}: {
+  status: string;
+  /** Overrides the label's default tone (e.g. a pending transaction). */
+  tone?: StatusTone;
+  /** Overrides the tone's default icon. */
+  icon?: typeof Clock;
+  title?: string;
+}) {
+  const resolved = tone ?? tones[status] ?? "neutral";
+  const known = tone ? undefined : statusLooks[status];
+  const Icon = icon ?? known?.icon ?? toneIcons[resolved];
   return (
-    <span className={`status status-${tones[status] ?? "neutral"}`}>
+    <span
+      className={`status status-${resolved}${known?.look ? ` status-look-${known.look}` : ""}`}
+      title={title}
+    >
+      {Icon && <Icon size={14} aria-hidden="true" />}
       {status}
     </span>
   );

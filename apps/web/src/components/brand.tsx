@@ -27,7 +27,7 @@ export function Logo({ href = "/dashboard" }: { href?: string }) {
       <span className="logo-mark">
         <BrandMark />
       </span>
-      TrustLayer
+      <span className="logo-word">TrustLayer</span>
     </Link>
   );
 }

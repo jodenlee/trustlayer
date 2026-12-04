@@ -1,0 +1,447 @@
+/* overview page styles (UI 2.0 phase 2). Uses the tokens in globals.css. */
+.ov {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.ov-section {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.ov-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.ov-section-head p {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.ov-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ov-section-head h2 {
+  font-size: 17px;
+}
+.ov-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: white;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Balance + summary ---------- */
+.ov-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+.ov-balance {
+  display: grid;
+  align-content: space-between;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--brand);
+  color: var(--on-brand);
+  box-shadow:
+    0 1px 2px rgba(19, 66, 54, 0.2),
+    0 6px 16px rgba(19, 66, 54, 0.14);
+}
+.ov-balance-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ov-balance-value {
+  font-size: 40px;
+  line-height: 1.1;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ov-balance-value .money {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ov-balance-value .currency {
+  font-size: 16px;
+  font-weight: 550;
+  letter-spacing: 0;
+  color: var(--on-brand-muted);
+}
+.ov-balance-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--on-brand-line);
+  font-size: 13px;
+}
+.ov-escrow {
+  min-width: 0;
+  color: var(--on-brand-muted);
+  overflow-wrap: anywhere;
+}
+.ov-escrow strong {
+  color: var(--on-brand);
+  font-weight: 650;
+}
+.ov-escrow .currency {
+  color: var(--on-brand-muted);
+}
+.ov-stats {
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  min-width: 0;
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.ov-stats > li {
+  display: flex;
+  min-width: 0;
+}
+/* Whole row is one link: label, count and a chevron. */
+.ov-stat {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 48px;
+  margin: 2px calc(-1 * var(--space-3));
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: inherit;
+  transition: background-color 160ms var(--ease);
+}
+.ov-stat:hover {
+  background: var(--surface-3);
+}
+.ov-stat:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.ov-stat-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ov-stat-chevron {
+  flex: none;
+  color: var(--text-3);
+  transition:
+    transform 160ms var(--ease),
+    color 160ms var(--ease);
+}
+.ov-stat:hover .ov-stat-chevron {
+  color: var(--text-2);
+  transform: translateX(2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ov-stat,
+  .ov-stat-chevron {
+    transition: none;
+  }
+  .ov-stat:hover .ov-stat-chevron {
+    transform: none;
+  }
+}
+.ov-stats > li + div {
+  border-top: 1px solid var(--border);
+}
+.ov-stat-label {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.ov-stat-value {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Action required ---------- */
+.ov-attention-active {
+  padding: var(--space-5);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.ov-attention .empty {
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.ov-attention .loading-row {
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.ov-task-groups {
+  display: grid;
+  gap: var(--space-4);
+}
+.ov-group-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--space-1);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.ov-task-list {
+  display: grid;
+}
+.ov-task {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) 0;
+  min-width: 0;
+}
+.ov-task + .ov-task {
+  border-top: 1px solid var(--border);
+}
+.ov-task-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.ov-task-icon.warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.ov-task-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ov-task-main h3 {
+  font-size: 14.5px;
+  overflow-wrap: anywhere;
+}
+.ov-task-meta {
+  font-size: 13px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.ov-task-meta .money {
+  white-space: normal;
+}
+.ov-due {
+  font-size: 12.5px;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.ov-due-left {
+  font-weight: 600;
+  color: var(--text-2);
+}
+.ov-due-soon .ov-due-left {
+  color: var(--warning);
+}
+
+/* ---------- Recent projects ---------- */
+.ov-project-list {
+  display: grid;
+  padding: var(--space-1) var(--space-5);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.ov-project {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "mark main side"
+    "mark progress progress";
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-4) 0;
+  min-width: 0;
+}
+.ov-project + .ov-project {
+  border-top: 1px solid var(--border);
+}
+.ov-project-mark {
+  grid-area: mark;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 15px;
+  font-weight: 650;
+}
+.ov-project-main {
+  grid-area: main;
+  min-width: 0;
+}
+.ov-project-title {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+/* The whole row opens the project; the title stays the accessible link. */
+.ov-project-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sm);
+}
+.ov-project-title:focus-visible {
+  outline: none;
+}
+.ov-project-title:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.ov-project:hover .ov-project-title {
+  color: var(--brand);
+}
+.ov-project-meta {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.ov-project-side {
+  grid-area: side;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  min-width: 0;
+}
+.ov-project-amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ov-project-progress {
+  grid-area: progress;
+  min-width: 0;
+}
+.ov-project-progress .milestone-progress {
+  min-width: 0;
+}
+
+@media (max-width: 1023px) {
+  .ov {
+    gap: var(--space-5);
+  }
+}
+@media (max-width: 720px) {
+  .ov-summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  .ov-balance {
+    padding: var(--space-5) var(--space-4) var(--space-4);
+  }
+  .ov-balance-value {
+    font-size: 34px;
+  }
+  .ov-stats {
+    grid-template-rows: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: var(--space-3) var(--space-2);
+  }
+  .ov-stat {
+    flex-direction: column-reverse;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 64px;
+    margin: 0 2px;
+    padding: var(--space-2) var(--space-1);
+    text-align: center;
+  }
+  .ov-stat-value {
+    gap: 2px;
+  }
+  .ov-stat-chevron {
+    width: 14px;
+    height: 14px;
+  }
+  .ov-stats > li + div {
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+  .ov-stat-label {
+    font-size: 12px;
+  }
+  .ov-stat-value {
+    font-size: 20px;
+  }
+  .ov-attention-active {
+    padding: var(--space-4);
+  }
+  .ov-task {
+    grid-template-columns: 36px minmax(0, 1fr);
+    align-items: start;
+  }
+  .ov-task-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .ov-task-open {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .ov-project-list {
+    padding: var(--space-1) var(--space-4);
+  }
+  .ov-project {
+    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-areas:
+      "mark main"
+      "mark side"
+      "mark progress";
+    gap: var(--space-2) var(--space-3);
+  }
+  .ov-project-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .ov-project-side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+}

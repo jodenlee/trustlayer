@@ -2,7 +2,8 @@
 import { projectLabel } from "@/lib/display-ids";
 import Link from "next/link";
 import { useState } from "react";
-import { Plus, RefreshCw, Search } from "lucide-react";
+import { useUrlFilter } from "@/lib/url-filter";
+import { ChevronRight, Plus, RefreshCw, Search } from "lucide-react";
 import { useWalletProjects } from "@/lib/blockchain/hooks/use-projects";
 import { useVerifiedDeployment } from "@/lib/blockchain/hooks/use-protocol";
 import {
@@ -19,7 +20,6 @@ import {
   ButtonLink,
   Card,
   CardFooter,
-  DataTable,
   EmptyState,
   Input,
   LoadingRow,
@@ -55,60 +55,152 @@ export function useProjectNames(projects: ChainProject[]) {
   );
 }
 const roleLabel = {
-  Client: "You’re the client",
-  Freelancer: "You’re the freelancer",
+  Client: "Client",
+  Freelancer: "Freelancer",
   Viewer: "Viewer",
 };
+
+type NextStep = { label: string; tone: "action" | "wait" | "done" };
+/**
+ * The next step for this wallet, derived only from the loaded on-chain state
+ * and the chain time of that read. Actions mirror `projectActions`; anything
+ * else is a neutral description of who the project is waiting on.
+ */
+function nextStep(
+  project: ChainProject,
+  account: `0x${string}`,
+  now: bigint,
+): NextStep {
+  const role = projectRole(project, account);
+  const actions = projectActions(project, account, now);
+  const n = project.currentMilestone + 1;
+  const milestone = project.milestones[project.currentMilestone];
+  if (actions.fund) return { label: "Fund escrow", tone: "action" };
+  if (actions.accept) return { label: "Accept the project", tone: "action" };
+  if (actions.submit) return { label: `Submit milestone ${n}`, tone: "action" };
+  if (actions.approve)
+    return { label: `Review milestone ${n}`, tone: "action" };
+  if (actions.release)
+    return { label: `Release milestone ${n} payment`, tone: "action" };
+  switch (project.state) {
+    case 0:
+      return now > project.acceptBy
+        ? { label: "Funding window ended", tone: "done" }
+        : { label: "Waiting for the client to fund", tone: "wait" };
+    case 1:
+      return now > project.acceptBy
+        ? { label: "Acceptance window ended", tone: "done" }
+        : { label: "Waiting for the freelancer to accept", tone: "wait" };
+    case 2:
+      if (milestone?.state === 2)
+        return { label: `Milestone ${n} is in dispute`, tone: "wait" };
+      if (milestone?.state === 1)
+        return role === "Freelancer"
+          ? { label: `Milestone ${n} awaiting client review`, tone: "wait" }
+          : { label: `Milestone ${n} submitted`, tone: "wait" };
+      return { label: `Milestone ${n} in progress`, tone: "wait" };
+    case 3:
+      return { label: "All milestones paid", tone: "done" };
+    default:
+      return { label: "No further steps", tone: "done" };
+  }
+}
+
+/**
+ * Wallet projects as a semantic table: spaced rows on wide screens, one card
+ * per project on phones (CSS only, explicit roles keep table semantics).
+ * `now` is the chain time of the read; without it the next-step column is
+ * omitted rather than guessed.
+ */
 export function ChainProjectTable({
   projects,
   names,
   account,
+  now,
 }: {
   projects: ChainProject[];
   names: Map<string, string>;
   account: `0x${string}`;
+  now?: bigint;
 }) {
+  const showNext = now !== undefined && now > 0n;
   return (
-    <DataTable
-      caption="On-chain wallet projects"
-      rows={projects}
-      rowKey={(p) => String(p.id)}
-      columns={[
-        {
-          title: "Project",
-          render: (p) => (
-            <div>
-              <Link className="row-title" href={`/projects/${p.id}`}>
-                {names.get(String(p.id)) ?? projectLabel(p.id)}
-              </Link>
-              <p className="row-subtitle">
-                {projectLabel(p.id)} · {roleLabel[projectRole(p, account)]}
-              </p>
-            </div>
-          ),
-        },
-        {
-          title: "Status",
-          render: (p) => (
-            <StatusBadge status={PROJECT_STATES[p.state] ?? "Unknown"} />
-          ),
-        },
-        { title: "Budget", render: (p) => <Money amount={p.total} /> },
-        {
-          title: "In escrow",
-          render: (p) => <Money amount={p.escrowRemaining} />,
-        },
-        {
-          title: "Milestones",
-          render: (p) => (
-            <MilestoneProgress
-              completed={p.currentMilestone}
-              total={p.milestoneCount}
-            />
-          ),
-        },
-      ]}
-    />
+    <div className="pl-list">
+      <table
+        className={`pl-table ${showNext ? "" : "pl-table-compact"}`}
+        role="table"
+        aria-label="On-chain wallet projects"
+      >
+        <caption className="sr-only">On-chain wallet projects</caption>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">
+              Project
+            </th>
+            <th role="columnheader" scope="col">
+              Status
+            </th>
+            <th role="columnheader" scope="col" className="pl-num">
+              Total
+            </th>
+            <th role="columnheader" scope="col">
+              Milestones
+            </th>
+            {showNext && (
+              <th role="columnheader" scope="col">
+                Next step
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {projects.map((p) => {
+            const step = showNext ? nextStep(p, account, now) : undefined;
+            return (
+              <tr role="row" key={String(p.id)} className="pl-row">
+                <td role="cell" className="pl-cell-main">
+                  <Link className="pl-title" href={`/projects/${p.id}`}>
+                    {names.get(String(p.id)) ?? projectLabel(p.id)}
+                  </Link>
+                  <p className="pl-meta">
+                    {(names.get(String(p.id)) ?? projectLabel(p.id)) !==
+                      projectLabel(p.id) && (
+                      <>
+                        <span>{projectLabel(p.id)}</span>
+                        <span aria-hidden="true">·</span>
+                      </>
+                    )}
+                    <span>{roleLabel[projectRole(p, account)]}</span>
+                  </p>
+                </td>
+                <td role="cell" className="pl-cell-status">
+                  <StatusBadge status={PROJECT_STATES[p.state] ?? "Unknown"} />
+                </td>
+                <td role="cell" className="pl-cell-amount pl-num">
+                  <span className="pl-label">Total</span>
+                  <Money amount={p.total} />
+                </td>
+                <td role="cell" className="pl-cell-progress">
+                  <span className="pl-label">Milestones</span>
+                  <MilestoneProgress
+                    completed={p.currentMilestone}
+                    total={p.milestoneCount}
+                  />
+                </td>
+                {step && (
+                  <td role="cell" className="pl-cell-next">
+                    <span className={`pl-next pl-next-${step.tone}`}>
+                      {step.label}
+                      <ChevronRight size={14} aria-hidden="true" />
+                    </span>
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 const FILTERS = [
@@ -120,11 +212,12 @@ const FILTERS = [
   "Completed",
   "Closed",
 ] as const;
+const ROLE_FILTERS = ["Any role", "Client", "Freelancer"] as const;
 export function ChainProjects() {
   const data = useWalletProjects();
   const [search, setSearch] = useState("");
-  const [filter, setFilter] =
-    useState<(typeof FILTERS)[number]>("All projects");
+  const [filter, setFilter] = useUrlFilter("status", FILTERS, "All projects");
+  const [role, setRole] = useState<(typeof ROLE_FILTERS)[number]>("Any role");
   const { deployment } = data;
   const items = data.projects;
   const names = useProjectNames(items);
@@ -134,21 +227,27 @@ export function ChainProjects() {
     const a = projectActions(p, deployment.address, now);
     return a.fund || a.accept || a.submit || a.approve || a.release;
   };
+  const actionCount = items.filter(needsAction).length;
   const rows = items.filter(
     (p) =>
       (filter === "All projects" ||
         (filter === "Needs action"
           ? needsAction(p)
           : PROJECT_STATES[p.state] === filter)) &&
-      `${p.id} ${names.get(String(p.id)) ?? ""} ${p.client} ${p.freelancer}`
+      (role === "Any role" ||
+        (!!deployment.address &&
+          projectRole(p, deployment.address) === role)) &&
+      `${p.id} ${projectLabel(p.id)} ${names.get(String(p.id)) ?? ""} ${p.client} ${p.freelancer}`
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
   );
+  const filtered =
+    filter !== "All projects" || role !== "Any role" || !!search.trim();
   return (
     <>
       <PageHeading
         title="Projects"
-        description="Agreements where you are the client or the freelancer."
+        description="Every escrow project where this wallet is the client or the freelancer."
         action={
           <ButtonLink href="/projects/new">
             <Plus size={16} aria-hidden="true" />
@@ -156,32 +255,57 @@ export function ChainProjects() {
           </ButtonLink>
         }
       />
-      <Card label="Projects">
-        <div className="toolbar">
-          <div
-            className="segmented"
-            role="group"
-            aria-label="Filter on-chain projects"
-          >
-            {FILTERS.map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={filter === s}
-                onClick={() => setFilter(s)}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-          <div className="search-field">
+      <Card label="Projects" className="pl-panel">
+        <div className="pl-toolbar">
+          <div className="search-field pl-search">
             <Search size={15} aria-hidden="true" />
             <Input
               aria-label="Search on-chain projects"
-              placeholder="Search by name, ID or address"
+              placeholder="Search by name, number or address"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
+          </div>
+          <div className="pl-filters">
+            <div
+              className="pl-chips"
+              role="group"
+              aria-label="Filter on-chain projects"
+            >
+              {FILTERS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className="pl-chip"
+                  aria-pressed={filter === s}
+                  onClick={() => setFilter(s)}
+                >
+                  {s}
+                  {s === "Needs action" && actionCount > 0 && (
+                    <span className="pl-chip-count">
+                      <span className="sr-only">: </span>
+                      {actionCount}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <div
+              className="pl-role"
+              role="group"
+              aria-label="Filter by your role"
+            >
+              {ROLE_FILTERS.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  aria-pressed={role === r}
+                  onClick={() => setRole(r)}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         {!deployment.readable ? (
@@ -206,6 +330,7 @@ export function ChainProjects() {
             names={names}
             projects={rows}
             account={deployment.address!}
+            now={now}
           />
         ) : (
           <EmptyState
@@ -224,7 +349,18 @@ export function ChainProjects() {
                   : "Create a project, or share your wallet address with a client so they can name you as the freelancer."
             }
             action={
-              !items.length && !data.hasNextPage ? (
+              items.length && filtered ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setFilter("All projects");
+                    setRole("Any role");
+                    setSearch("");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              ) : !items.length && !data.hasNextPage ? (
                 <ButtonLink href="/projects/new" variant="secondary">
                   Create a project
                 </ButtonLink>
@@ -235,7 +371,9 @@ export function ChainProjects() {
         {deployment.readable && (
           <CardFooter>
             <span>
-              {items.length} {items.length === 1 ? "project" : "projects"}
+              {filtered && items.length
+                ? `${rows.length} of ${items.length} loaded`
+                : `${items.length} ${items.length === 1 ? "project" : "projects"}`}
               {data.hasNextPage ? " in the most recent IDs" : ""}
             </span>
             <span className="ml-auto button-row">

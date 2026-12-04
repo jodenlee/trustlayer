@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { navigate } from "./navigation";
 import {
   accountA,
   accountB,
@@ -8,7 +9,9 @@ import {
 import { installAuth, signIn, switchAccount } from "./auth-fixture";
 
 const connect = (page: Page) =>
-  page.getByRole("button", { name: "Connect wallet", exact: true }).click();
+  page
+    .getByRole("button", { name: "Connect with MetaMask", exact: true })
+    .click();
 
 test("missing provider renders wallet setup without requesting credentials", async ({
   page,
@@ -17,7 +20,7 @@ test("missing provider renders wallet setup without requesting credentials", asy
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(
-    page.getByRole("heading", { name: "No browser wallet found" }),
+    page.getByRole("heading", { name: "MetaMask not found" }),
   ).toBeVisible();
   await expect(page.getByRole("main")).toContainText(
     "never asks for a private key or recovery phrase",
@@ -77,7 +80,7 @@ test("connection reads real-provider data, displays metadata, and disconnect cle
     page.getByText("Verified on RPC & wallet", { exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Connect wallet", exact: true }),
+    page.getByRole("button", { name: "Connect with MetaMask", exact: true }),
   ).toBeVisible();
 });
 test("wallet rejection is displayed and never becomes a connected balance", async ({
@@ -112,7 +115,7 @@ test("account changes refetch balances and provider disconnection removes them",
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(page.getByTestId("live-balance")).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Connect wallet", exact: true }),
+    page.getByRole("button", { name: "Connect with MetaMask", exact: true }),
   ).toBeVisible();
 });
 test("wrong network pauses reads and explicit switch can add the local network", async ({
@@ -232,13 +235,7 @@ test("signed-in wallet shows real project reads and empty history", async ({
     fullPage: true,
     scale: "css",
   });
-  if (await page.getByRole("button", { name: "Open navigation" }).isVisible())
-    await page.getByRole("button", { name: "Open navigation" }).click();
-  await page
-    .getByRole("navigation", { name: "Workspace navigation" })
-    .filter({ visible: true })
-    .getByRole("link", { name: "Transactions", exact: true })
-    .click();
+  await navigate(page, "Transactions");
   await expect(
     page.getByRole("heading", { name: "No transaction requests this session" }),
   ).toBeVisible();
@@ -248,13 +245,7 @@ test("signed-in wallet shows real project reads and empty history", async ({
       name: /No matching events in these blocks|No activity yet/,
     }),
   ).toBeVisible();
-  if (await page.getByRole("button", { name: "Open navigation" }).isVisible())
-    await page.getByRole("button", { name: "Open navigation" }).click();
-  await page
-    .getByRole("navigation", { name: "Workspace navigation" })
-    .filter({ visible: true })
-    .getByRole("link", { name: "Settings", exact: true })
-    .click();
+  await navigate(page, "Profile");
   // The treasury owner in protocol details can be the same fixture address;
   // assert the signed-in account where it is shown as the account.
   await expect(

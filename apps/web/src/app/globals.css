@@ -1,9 +1,17 @@
 @import "tailwindcss";
+@import "./styles/overview.css";
+@import "./styles/projects.css";
+@import "./styles/project-detail.css";
+@import "./styles/disputes.css";
+@import "./styles/juror.css";
+@import "./styles/activity.css";
+@import "./styles/sign-in.css";
 
 /*
- * TrustLayer design system — "calm ledger".
- * Warm paper background, white surfaces with hairline borders, near-black ink,
- * one evergreen accent for primary actions and muted status tones.
+ * TrustLayer design system (UI 2.1).
+ * Cool neutral canvas, white elevated cards with hairline borders, near-black
+ * ink, and one solid evergreen accent used selectively: primary actions,
+ * active navigation and prominent financial summaries.
  */
 @theme inline {
   --font-sans:
@@ -12,19 +20,31 @@
 }
 :root {
   color-scheme: light;
-  --bg: #f6f5f1;
+  --bg: #f7f7fa;
   --surface: #ffffff;
-  --surface-2: #faf9f6;
-  --surface-3: #f1efe9;
-  --border: #e6e3dc;
-  --border-strong: #d4d0c6;
-  --text: #1b1e22;
-  --text-2: #4b525b;
-  --text-3: #767c85;
+  --surface-2: #fafafc;
+  --surface-3: #f0f0f4;
+  --border: #e2e2e8;
+  --border-strong: #cdcdd6;
+  --text: #242428;
+  --text-2: #4e4e58;
+  --text-3: #6d6d78;
+  /* The existing New project button green, kept as the single accent. */
   --brand: #1f5c4d;
-  --brand-hover: #174a3e;
-  --brand-soft: #e6efeb;
+  --brand-hover: #174638;
+  --brand-soft: #f0f5f2;
+  --brand-tint: #dcebe4;
   --brand-ink: #134236;
+  /* Text and hairlines on solid brand surfaces (contrast >= 4.5:1). */
+  --on-brand: #ffffff;
+  --on-brand-muted: rgba(255, 255, 255, 0.8);
+  --on-brand-line: rgba(255, 255, 255, 0.2);
+  --shadow-card:
+    0 1px 2px rgba(20, 20, 30, 0.04), 0 2px 6px rgba(20, 20, 30, 0.03);
+  --shadow-card-hover:
+    0 2px 4px rgba(20, 20, 30, 0.05), 0 8px 20px rgba(20, 20, 30, 0.06);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --sidebar-collapsed: 72px;
   --info: #2c5786;
   --info-soft: #e9eff7;
   --success: #2d6a3e;
@@ -34,9 +54,19 @@
   --danger: #a3352c;
   --danger-soft: #fbebe9;
   --focus: #5b9a88;
-  --radius: 10px;
-  --radius-sm: 7px;
-  --shadow-sm: 0 1px 2px rgba(27, 30, 34, 0.04);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 2px rgba(27, 30, 34, 0.035);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --bottom-nav: 64px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --shadow-lg:
     0 18px 48px rgba(27, 30, 34, 0.16), 0 2px 6px rgba(27, 30, 34, 0.06);
   --sidebar: 248px;
@@ -86,7 +116,7 @@ a {
   outline-offset: 2px;
 }
 ::selection {
-  background: #d4e6df;
+  background: var(--brand-tint);
 }
 h1,
 h2,
@@ -104,13 +134,13 @@ ul {
   list-style: none;
 }
 h1 {
-  font-size: 24px;
-  line-height: 1.25;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.025em;
 }
 h2 {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.4;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -185,29 +215,36 @@ code,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 0 14px;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 18px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  font-size: 13.5px;
-  font-weight: 550;
+  font-size: 14px;
+  font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
   transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease;
+    background-color 160ms var(--ease),
+    border-color 160ms var(--ease),
+    color 160ms var(--ease),
+    box-shadow 160ms var(--ease),
+    transform 100ms var(--ease);
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 .btn:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
 }
 .btn-primary {
   background: var(--brand);
-  color: white;
+  color: var(--on-brand);
+  box-shadow: 0 1px 2px rgba(19, 66, 54, 0.18);
 }
 .btn-primary:hover:not(:disabled) {
   background: var(--brand-hover);
+  box-shadow: 0 2px 6px rgba(19, 66, 54, 0.22);
 }
 .btn-secondary {
   background: var(--surface);
@@ -217,7 +254,7 @@ code,
 }
 .btn-secondary:hover:not(:disabled) {
   background: var(--surface-2);
-  border-color: #c3beb2;
+  border-color: #b9b9c4;
 }
 .btn-ghost {
   background: transparent;
@@ -231,24 +268,35 @@ code,
   background: var(--danger);
   color: white;
 }
+.btn-danger:hover:not(:disabled) {
+  background: #8a2b24;
+}
+.btn-danger-outline {
+  background: var(--surface);
+  border-color: #e5c4c0;
+  color: var(--danger);
+}
+.btn-danger-outline:hover:not(:disabled) {
+  background: var(--danger-soft);
+}
 .btn-sm {
-  min-height: 30px;
-  padding: 0 10px;
+  min-height: 34px;
+  padding: 0 12px;
   font-size: 13px;
 }
 .btn-block {
   width: 100%;
 }
 .icon-button {
-  width: 36px;
-  min-height: 36px;
+  width: 40px;
+  min-height: 40px;
   padding: 0;
 }
 .button-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 .text-link {
   display: inline-flex;
@@ -265,16 +313,44 @@ code,
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.back-link {
+/* Recognisable secondary "back" control for nested routes. */
+.back-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 14px;
-  color: var(--text-2);
-  font-size: 13px;
-}
-.back-link:hover {
+  min-height: 36px;
+  margin-bottom: var(--space-4);
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
   color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    border-color 160ms var(--ease),
+    box-shadow 160ms var(--ease),
+    background-color 160ms var(--ease);
+}
+.back-button svg {
+  color: var(--text-2);
+  transition: transform 160ms var(--ease);
+}
+.back-button:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card);
+}
+.back-button:hover svg {
+  transform: translateX(-2px);
+}
+.back-button:active {
+  background: var(--surface-2);
+}
+@media (max-width: 1023px) {
+  .back-button {
+    min-height: 44px;
+  }
 }
 
 /* ---------- Forms ---------- */
@@ -315,7 +391,7 @@ textarea.input {
 }
 .input::placeholder,
 .textarea::placeholder {
-  color: #a3a7ad;
+  color: #9a9aa6;
 }
 .input:focus,
 .textarea:focus {
@@ -396,15 +472,35 @@ progress {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-card);
   min-width: 0;
+}
+/* Cards nested in a card stay flat: one level of elevation only. */
+.panel .panel,
+.dialog .panel {
+  box-shadow: none;
+}
+/* Whole-card links/rows lift gently on hover-capable devices. Applied only to
+   interactive surfaces; plain information cards never move or change cursor. */
+.card-interactive {
+  transition:
+    transform 180ms var(--ease),
+    box-shadow 180ms var(--ease),
+    border-color 180ms var(--ease);
+}
+@media (hover: hover) {
+  .card-interactive:hover {
+    transform: translateY(-1px);
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-card-hover);
+  }
 }
 .panel-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 18px 0;
+  padding: 22px 24px 0;
 }
 .panel-header p {
   margin-top: 2px;
@@ -412,14 +508,14 @@ progress {
   color: var(--text-2);
 }
 .panel-body {
-  padding: 16px 18px 18px;
+  padding: 18px 24px 24px;
 }
 .panel-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  padding: 12px 18px;
+  padding: 14px 24px;
   border-top: 1px solid var(--border);
   font-size: 13px;
   color: var(--text-2);
@@ -437,12 +533,17 @@ progress {
 }
 .stack {
   display: grid;
-  gap: 20px;
+  gap: var(--space-5);
   min-width: 0;
 }
 .stack-sm {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.stack-xs {
+  display: grid;
+  gap: var(--space-1);
   min-width: 0;
 }
 .divider {
@@ -451,44 +552,43 @@ progress {
   background: var(--border);
 }
 
-/* ---------- Status ---------- */
+/* ---------- Status ----------
+   UI 2.2: plain semantic text with a small outline icon (no fill, no dot).
+   Colours are the AA-on-white semantic tokens; icons are aria-hidden so the
+   label text stays the accessible name. */
 .status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 9px 2px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 550;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 580;
   white-space: nowrap;
-  line-height: 1.6;
+  line-height: 1.4;
 }
-.status::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
+.status svg {
+  flex: none;
 }
 .status-neutral {
-  background: var(--surface-3);
   color: var(--text-2);
 }
 .status-info {
-  background: var(--info-soft);
   color: var(--info);
 }
 .status-success {
-  background: var(--success-soft);
   color: var(--success);
 }
 .status-warning {
-  background: var(--warning-soft);
   color: var(--warning);
 }
 .status-danger {
-  background: var(--danger-soft);
   color: var(--danger);
+}
+/* Label-specific looks (tone classes stay for compatibility). */
+.status-look-active {
+  color: var(--brand);
+}
+.status-look-disputed {
+  color: var(--warning);
 }
 .chip {
   display: inline-flex;
@@ -838,7 +938,7 @@ a.row-title:hover {
   background: linear-gradient(
     90deg,
     var(--surface-3),
-    #f7f6f2,
+    var(--surface-2),
     var(--surface-3)
   );
   background-size: 200% 100%;
@@ -976,26 +1076,32 @@ a.row-title:hover {
   display: flex;
   flex-direction: column;
   width: var(--sidebar);
-  padding: 18px 14px 14px;
+  padding: 22px 16px 16px;
   border-right: 1px solid var(--border);
-  background: var(--surface-2);
+  background: var(--surface);
 }
 .sidebar-brand {
-  padding: 2px 8px 20px;
+  padding: 2px 10px 22px;
+}
+.sidebar-cta {
+  margin: 0 2px 18px;
 }
 .workspace-nav {
   display: grid;
-  gap: 2px;
+  gap: 4px;
 }
 .nav-link {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 36px;
-  padding: 0 10px;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 12px;
   border-radius: var(--radius-sm);
   color: var(--text-2);
-  font-weight: 500;
+  font-weight: 550;
+  transition:
+    background-color 140ms var(--ease),
+    color 140ms var(--ease);
 }
 .nav-link svg {
   color: var(--text-3);
@@ -1006,11 +1112,8 @@ a.row-title:hover {
   color: var(--text);
 }
 .nav-link.active {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow:
-    0 0 0 1px var(--border),
-    var(--shadow-sm);
+  background: var(--brand-soft);
+  color: var(--brand-ink);
 }
 .nav-link.active svg {
   color: var(--brand);
@@ -1040,8 +1143,8 @@ a.row-title:hover {
 }
 .account-card {
   display: grid;
-  gap: 10px;
-  padding: 12px;
+  gap: 12px;
+  padding: 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -1051,6 +1154,7 @@ a.row-title:hover {
   align-items: center;
   gap: 10px;
   min-width: 0;
+  border-radius: var(--radius-sm);
 }
 .avatar {
   display: grid;
@@ -1097,11 +1201,6 @@ a.row-title:hover {
   grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
-.dev-badge {
-  padding: 6px 10px;
-  font-size: 11.5px;
-  color: var(--text-3);
-}
 .app-body {
   min-width: 0;
   margin-left: var(--sidebar);
@@ -1111,9 +1210,9 @@ a.row-title:hover {
 }
 .app-main {
   width: 100%;
-  max-width: 1160px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 32px 40px 56px;
+  padding: 44px 48px 72px;
 }
 .page-header {
   display: flex;
@@ -1121,7 +1220,7 @@ a.row-title:hover {
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 24px;
+  margin-bottom: 32px;
 }
 .page-header > div:first-child {
   min-width: 0;
@@ -1147,21 +1246,16 @@ a.row-title:hover {
 .global-notice {
   margin-bottom: 20px;
 }
-.app-footer {
-  margin-top: 48px;
-  font-size: 12px;
-  color: var(--text-3);
-}
 .grid-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 20px;
+  gap: var(--space-5);
   align-items: start;
 }
 .grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  gap: var(--space-5);
 }
 .sticky-side {
   position: sticky;
@@ -1399,9 +1493,10 @@ a.row-title:hover {
   display: grid;
   gap: 12px;
   padding: 18px;
-  border: 1px solid #cfe0d9;
+  border: 1.5px solid var(--brand);
   border-radius: var(--radius);
-  background: var(--brand-soft);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 .next-step .eyebrow-label {
   font-size: 12px;
@@ -1416,11 +1511,15 @@ a.row-title:hover {
   color: var(--text-2);
 }
 .next-step.neutral {
+  border-width: 1px;
   border-color: var(--border);
   background: var(--surface);
 }
 .next-step.warning {
+  border-width: 1px;
+  border-left-width: 3px;
   border-color: #efd9ae;
+  border-left-color: var(--warning);
   background: var(--warning-soft);
 }
 .next-step.warning .eyebrow-label {
@@ -1561,144 +1660,6 @@ a.row-title:hover {
   text-transform: capitalize;
 }
 
-/* ---------- Sign-in ---------- */
-.signin {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  min-height: 100vh;
-}
-.signin-aside {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 40px;
-  padding: 40px 48px;
-  background: var(--brand-ink);
-  color: #e6efeb;
-}
-.signin-aside .logo {
-  color: white;
-}
-.signin-aside .logo-mark {
-  background: rgba(255, 255, 255, 0.12);
-}
-.signin-aside h2 {
-  max-width: 420px;
-  font-size: 26px;
-  line-height: 1.25;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: white;
-}
-.signin-aside > div > p {
-  max-width: 420px;
-  margin-top: 12px;
-  color: #b9cdc6;
-}
-.signin-points {
-  display: grid;
-  gap: 18px;
-  max-width: 420px;
-}
-.signin-points li {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  gap: 12px;
-}
-.signin-points svg {
-  margin-top: 2px;
-  color: #8fd1bd;
-}
-.signin-points h3 {
-  color: white;
-  font-weight: 550;
-}
-.signin-points p {
-  font-size: 13px;
-  color: #a9bfb7;
-}
-.signin-legal {
-  font-size: 12px;
-  color: #8ea89f;
-}
-.signin-main {
-  display: grid;
-  place-items: center;
-  padding: 40px 24px;
-}
-.signin-card {
-  width: min(400px, 100%);
-}
-.signin-card h1 {
-  font-size: 24px;
-}
-.signin-card > p {
-  margin-top: 6px;
-  color: var(--text-2);
-}
-.signin-mobile-brand {
-  display: none;
-  margin-bottom: 28px;
-}
-.signin-steps {
-  display: grid;
-  gap: 8px;
-  margin: 24px 0 20px;
-}
-.signin-step {
-  display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.signin-step.active {
-  border-color: #b9d3c9;
-  box-shadow: 0 0 0 3px rgba(31, 92, 77, 0.08);
-}
-.signin-step-number {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--surface-3);
-  color: var(--text-2);
-  font-size: 12px;
-  font-weight: 650;
-}
-.signin-step.active .signin-step-number {
-  background: var(--brand);
-  color: white;
-}
-.signin-step.done .signin-step-number {
-  background: var(--brand-soft);
-  color: var(--brand);
-}
-.signin-step h2 {
-  font-size: 13.5px;
-  font-weight: 600;
-}
-.signin-step p {
-  font-size: 12.5px;
-  color: var(--text-2);
-  overflow-wrap: anywhere;
-}
-.signin-actions {
-  display: grid;
-  gap: 10px;
-}
-.signin-actions .btn {
-  min-height: 42px;
-}
-.signin-foot {
-  margin-top: 20px;
-  font-size: 12.5px;
-  color: var(--text-3);
-}
 .fullscreen-status {
   display: grid;
   place-items: center;
@@ -1759,19 +1720,22 @@ a.row-title:hover {
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    height: 56px;
-    padding: 0 16px;
+    height: calc(56px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0
+      max(16px, env(safe-area-inset-left));
     border-bottom: 1px solid var(--border);
-    background: rgba(250, 249, 246, 0.92);
-    backdrop-filter: blur(8px);
+    background: var(--surface);
   }
-  .topbar-start {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
+  /* Reserve room so the fixed bottom bar never covers content. */
   .app-main {
-    padding: 24px 24px 48px;
+    padding: 28px 28px
+      calc(var(--bottom-nav) + 40px + env(safe-area-inset-bottom));
+  }
+  .btn {
+    min-height: 44px;
+  }
+  .btn-sm {
+    min-height: 38px;
   }
   .grid-main {
     grid-template-columns: minmax(0, 1fr);
@@ -1791,22 +1755,21 @@ a.row-title:hover {
   .figures-3 > div:nth-child(3) {
     border-left: 0;
   }
-  .signin {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .signin-aside {
-    display: none;
-  }
-  .signin-mobile-brand {
-    display: block;
-  }
 }
 @media (max-width: 720px) {
   .app-main {
-    padding: 20px 16px 40px;
+    padding: 20px 16px
+      calc(var(--bottom-nav) + 32px + env(safe-area-inset-bottom));
   }
   h1 {
-    font-size: 21px;
+    font-size: 24px;
+  }
+  .page-header {
+    margin-bottom: 22px;
+  }
+  .page-actions .btn,
+  .dialog-actions .btn {
+    flex: 1 1 auto;
   }
   .page-header {
     align-items: flex-start;
@@ -1821,13 +1784,13 @@ a.row-title:hover {
   }
   .panel-header,
   .panel-body {
-    padding-left: 14px;
-    padding-right: 14px;
+    padding-left: 18px;
+    padding-right: 18px;
   }
   .panel-footer,
   .toolbar {
-    padding-left: 14px;
-    padding-right: 14px;
+    padding-left: 18px;
+    padding-right: 18px;
   }
   .milestone {
     grid-template-columns: minmax(0, 1fr);
@@ -1901,7 +1864,7 @@ a.row-title:hover {
   }
   .toast-region {
     right: 16px;
-    bottom: 16px;
+    bottom: calc(var(--bottom-nav) + 16px + env(safe-area-inset-bottom));
   }
 }
 .figures-1 {
@@ -1911,4 +1874,682 @@ a.row-title:hover {
 }
 .w-fit {
   width: fit-content;
+}
+
+/* ---------- UI 2.0: navigation, profile, transaction lifecycle ---------- */
+.network-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.topbar-end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.avatar-button {
+  width: 40px;
+  height: 40px;
+  border: 0;
+}
+.avatar-lg {
+  width: 56px;
+  height: 56px;
+  font-size: 18px;
+}
+.bottom-nav {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 25;
+  display: none;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  height: calc(var(--bottom-nav) + env(safe-area-inset-bottom));
+  padding: 0 max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom)
+    max(8px, env(safe-area-inset-left));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  backdrop-filter: saturate(1.4) blur(12px);
+}
+.bottom-nav-item {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 48px;
+  padding-top: 4px;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+}
+.bottom-nav-item.active {
+  color: var(--brand);
+}
+.bottom-nav-item.create .bottom-nav-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--brand);
+  color: white;
+  box-shadow: 0 4px 12px rgba(31, 92, 77, 0.28);
+  transition: transform 120ms var(--ease);
+}
+.bottom-nav-item.create {
+  align-content: center;
+}
+.bottom-nav-item.create:active .bottom-nav-icon {
+  transform: scale(0.94);
+}
+.profile-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  margin-bottom: 24px;
+}
+.profile-name {
+  font-size: 18px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.link-list {
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.link-list > a,
+.link-list > button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 0 18px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-weight: 550;
+}
+.link-list > * + * {
+  border-top: 1px solid var(--border);
+}
+.link-list > a:hover,
+.link-list > button:hover {
+  background: var(--surface-2);
+}
+.link-list svg:first-child {
+  color: var(--brand);
+}
+.link-list svg:last-child {
+  color: var(--text-3);
+}
+.bullet-list {
+  display: grid;
+  gap: 6px;
+  padding-left: 18px;
+  list-style: disc;
+}
+.review-body {
+  display: grid;
+  gap: 10px;
+  color: var(--text-2);
+}
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+/* Transaction lifecycle */
+.progress-indeterminate {
+  position: relative;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+}
+.progress-indeterminate::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -40%;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--brand);
+  animation: indeterminate 1.3s var(--ease) infinite;
+}
+@keyframes indeterminate {
+  to {
+    left: 100%;
+  }
+}
+.wallet-pulse {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.wallet-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--brand);
+  animation: pulse 1.6s ease-out infinite;
+}
+@keyframes pulse {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+.tx-success {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 8px 0 2px;
+  text-align: center;
+}
+.tx-success > .disclosure,
+.tx-success > details {
+  justify-self: stretch;
+  text-align: left;
+}
+.tx-success-title {
+  font-size: 19px;
+  font-weight: 650;
+}
+.tx-success-amount {
+  font-size: 22px;
+  font-weight: 650;
+}
+.success-mark svg {
+  width: 56px;
+  height: 56px;
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.success-mark circle {
+  stroke: var(--brand-soft);
+  fill: var(--brand-soft);
+}
+.success-mark path {
+  stroke-dasharray: 40;
+  stroke-dashoffset: 40;
+  animation: draw 420ms 120ms var(--ease) forwards;
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.text-left {
+  text-align: left;
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-indeterminate::after,
+  .wallet-pulse::after {
+    animation: none;
+  }
+  .progress-indeterminate::after {
+    left: 0;
+    width: 100%;
+    opacity: 0.35;
+  }
+  .success-mark path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .btn,
+  .nav-link {
+    transition: none;
+  }
+}
+@media (max-width: 1023px) {
+  .bottom-nav {
+    display: grid;
+  }
+}
+
+/* ---------- UI 2.1: surfaces, navigation, motion ---------- */
+.nav-link.active {
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+/* Page-level white cards share one border + soft elevation. */
+.ov-stats,
+.ov-attention-active,
+.ov-attention .empty,
+.ov-attention .loading-row,
+.ov-project-list,
+.jw-duty-grid > div,
+.jw-todo li,
+.dp-hero {
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+.ov-attention-active {
+  border: 1.5px solid var(--brand);
+}
+
+/* Solid brand summary (Overview balance, New project total). */
+.ov-balance .text-link {
+  color: var(--on-brand);
+}
+.ov-balance .text-link:hover {
+  color: var(--on-brand);
+}
+
+/* Collapsible desktop sidebar. Phones/tablets keep the bottom navigation. */
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+}
+.sidebar-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-3);
+  flex: none;
+  transition:
+    background-color 160ms var(--ease),
+    color 160ms var(--ease);
+}
+.sidebar-toggle:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.sidebar-cta .nav-label,
+.nav-link .nav-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.account-actions .btn {
+  min-width: 0;
+  padding: 0 10px;
+}
+.account-actions .btn svg {
+  flex: none;
+}
+@media (min-width: 1024px) {
+  .sidebar {
+    overflow: hidden;
+  }
+  :root[data-sidebar-animating] .sidebar {
+    transition:
+      width 220ms var(--ease),
+      padding 220ms var(--ease);
+  }
+  :root[data-sidebar-animating] .app-body {
+    transition: margin-left 220ms var(--ease);
+  }
+  :root[data-sidebar="collapsed"] {
+    --sidebar: var(--sidebar-collapsed);
+  }
+  /* Content reclaims part of the released width (readable line lengths). */
+  :root[data-sidebar="collapsed"] .app-main {
+    max-width: 1280px;
+  }
+  :root[data-sidebar="collapsed"] .sidebar {
+    padding: 22px 12px 16px;
+    overflow: visible;
+  }
+  :root[data-sidebar="collapsed"] .sidebar-brand {
+    flex-direction: column;
+    gap: 14px;
+    padding: 2px 0 18px;
+  }
+  :root[data-sidebar="collapsed"] .logo-word,
+  :root[data-sidebar="collapsed"] .sidebar .nav-label,
+  :root[data-sidebar="collapsed"] .sidebar .network-pill {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  :root[data-sidebar="collapsed"] .sidebar-cta,
+  :root[data-sidebar="collapsed"] .nav-link {
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+  }
+  :root[data-sidebar="collapsed"] .sidebar-cta {
+    margin: 0 0 18px;
+  }
+  :root[data-sidebar="collapsed"] .account-card {
+    padding: 8px 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    justify-items: center;
+  }
+  :root[data-sidebar="collapsed"] .account-actions {
+    grid-template-columns: 1fr;
+  }
+  :root[data-sidebar="collapsed"] .account-actions .btn {
+    width: 40px;
+    padding: 0;
+  }
+  /* Accessible names stay in the DOM; tooltips mirror them for pointers. */
+  :root[data-sidebar="collapsed"] .sidebar [data-tip] {
+    position: relative;
+  }
+  :root[data-sidebar="collapsed"] .sidebar [data-tip]::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 10px);
+    z-index: 30;
+    padding: 5px 9px;
+    border-radius: 6px;
+    background: var(--text);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 550;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-4px, -50%);
+    transition:
+      opacity 140ms var(--ease),
+      transform 140ms var(--ease);
+  }
+  :root[data-sidebar="collapsed"] .sidebar [data-tip]:hover::after,
+  :root[data-sidebar="collapsed"] .sidebar [data-tip]:focus-visible::after {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+}
+@media (max-width: 1023px) {
+  .sidebar-toggle {
+    display: none;
+  }
+}
+
+/* Soft page entrance: content only; shell and navigation stay still.
+   `backwards` (not `both`) so no transform remains afterwards to affect
+   sticky or fixed descendants. */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.page-enter {
+  animation: page-enter 200ms var(--ease-out) backwards;
+}
+
+/* Dialog open/close. Close stays synchronous (native close()); the exit is
+   purely visual and a closing dialog never intercepts input. */
+.dialog {
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity 140ms ease-in,
+    transform 140ms ease-in,
+    overlay 140ms ease-in allow-discrete,
+    display 140ms ease-in allow-discrete;
+}
+.dialog[open] {
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out),
+    overlay 180ms var(--ease-out) allow-discrete,
+    display 180ms var(--ease-out) allow-discrete;
+}
+.dialog:not([open]) {
+  opacity: 0;
+  transform: scale(0.98);
+  pointer-events: none;
+}
+@starting-style {
+  .dialog[open] {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+.dialog::backdrop {
+  background: rgba(20, 20, 30, 0.4);
+  transition:
+    background-color 180ms var(--ease-out),
+    overlay 180ms allow-discrete,
+    display 180ms allow-discrete;
+}
+.dialog:not([open])::backdrop {
+  background: rgba(20, 20, 30, 0);
+}
+@starting-style {
+  .dialog[open]::backdrop {
+    background: rgba(20, 20, 30, 0);
+  }
+}
+
+/* Interaction consistency. */
+.input,
+.textarea {
+  transition:
+    border-color 160ms var(--ease),
+    box-shadow 160ms var(--ease);
+}
+.disclosure > summary,
+.segmented button,
+.copy-button,
+.link-list > a,
+.link-list > button,
+.bottom-nav-item {
+  transition:
+    background-color 160ms var(--ease),
+    color 160ms var(--ease),
+    border-color 160ms var(--ease);
+}
+.disclosure > summary::after {
+  transition: transform 180ms var(--ease);
+}
+.tx-feedback,
+.tx-success {
+  animation: page-enter 200ms var(--ease-out) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .tx-feedback,
+  .tx-success {
+    animation: none;
+  }
+  .dialog,
+  .dialog[open],
+  .dialog::backdrop,
+  .sidebar,
+  .app-body,
+  .card-interactive,
+  .back-button,
+  .back-button svg {
+    transition: none;
+  }
+  .dialog:not([open]) {
+    transform: none;
+  }
+  .card-interactive:hover,
+  .back-button:hover svg {
+    transform: none;
+  }
+}
+
+/* ---------- UI 2.2: card hover, status text, role tags ----------
+   Hover feedback for standalone cards on hover-capable devices only.
+   - Whole-card links opt in with `.card-interactive` (1px lift, above).
+   - Plain information cards never move or change cursor: only their border
+     and shadow strengthen. Border width never changes (no layout shift).
+   - Nested cards, cards inside dialogs and the sticky summary columns
+     (`.pd-aside`, `.dp-aside`, `.pc-aside`) never transform; rows inside a
+     card keep their own background hover. */
+.panel,
+.ov-stats,
+.ov-attention-active,
+.ov-project-list,
+.jw-duty-grid > div,
+.jw-todo li,
+.dp-hero,
+.pd-next,
+.link-list {
+  transition:
+    border-color 180ms var(--ease),
+    box-shadow 180ms var(--ease);
+}
+.ov-balance,
+.pc-total {
+  transition: box-shadow 180ms var(--ease);
+}
+@media (hover: hover) {
+  .panel:hover,
+  .ov-stats:hover,
+  .ov-attention-active:hover,
+  .ov-project-list:hover,
+  .jw-duty-grid > div:hover,
+  .jw-todo li:hover,
+  .dp-hero:hover,
+  .pd-next:hover,
+  .link-list:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-card-hover);
+  }
+  /* Accent edges keep their colour while the rest of the border darkens. */
+  .ov-attention-active:hover,
+  .jw-duty-grid > .jw-duty-hot:hover,
+  .dp-hero-action:hover,
+  .pd-next--action:hover {
+    border-color: var(--brand);
+  }
+  .dp-hero-warning:hover {
+    border-color: #e3c48a;
+  }
+  /* Solid brand summaries: a slightly deeper brand shadow, no border. */
+  .ov-balance:hover,
+  .pc-total:hover {
+    box-shadow:
+      0 2px 4px rgba(19, 66, 54, 0.22),
+      0 10px 22px rgba(19, 66, 54, 0.18);
+  }
+  /* One level of elevation: nested and dialog cards stay flat. */
+  .panel .panel:hover,
+  .dialog .panel:hover,
+  .panel .link-list:hover,
+  .panel .pd-next:hover,
+  .panel .dp-hero:hover {
+    box-shadow: none;
+  }
+  /* Sticky summary columns scroll on their own and would clip a larger
+     shadow: border-only feedback there. */
+  .pd-aside .panel:hover,
+  .dp-aside .panel:hover,
+  .pc-aside .panel:hover {
+    box-shadow: var(--shadow-card);
+  }
+  /* Never lift inside sticky summary columns or dialogs. */
+  .pd-aside .card-interactive:hover,
+  .dp-aside .card-interactive:hover,
+  .pc-aside .card-interactive:hover,
+  .dialog .card-interactive:hover,
+  .panel .card-interactive:hover {
+    transform: none;
+  }
+}
+
+/* Marks the connected wallet in a list of addresses (e.g. jurors). */
+.you-tag {
+  display: inline-block;
+  margin-left: 2px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .ov-stats,
+  .ov-attention-active,
+  .ov-project-list,
+  .jw-duty-grid > div,
+  .jw-todo li,
+  .dp-hero,
+  .pd-next,
+  .link-list,
+  .ov-balance,
+  .pc-total {
+    transition: none;
+  }
+}
+
+/* Standalone-card lift (1px) on hover-capable devices with motion allowed.
+   Only top-level cards in the page column move. Excluded: anything nested in
+   a card, a dialog or a sticky column, and cards holding form fields (they
+   must stay still while someone types). No cursor change. */
+.panel,
+.ov-stats,
+.ov-balance,
+.ov-attention-active,
+.ov-project-list,
+.jw-duty-grid > div,
+.dp-hero,
+.pd-next,
+.link-list {
+  transition:
+    transform 180ms var(--ease),
+    border-color 180ms var(--ease),
+    box-shadow 180ms var(--ease);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(
+      .panel,
+      .ov-stats,
+      .ov-balance,
+      .ov-attention-active,
+      .ov-project-list,
+      .jw-duty-grid > div,
+      .dp-hero,
+      .pd-next,
+      .link-list
+    ):not(.panel *, .dialog *, .pd-aside *, .dp-aside *, .pc-aside *):not(
+      :has(input, textarea, select)
+    ):hover {
+    transform: translateY(-1px);
+  }
 }

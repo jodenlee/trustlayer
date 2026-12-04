@@ -2,28 +2,35 @@
 import { activeNetwork, isLocalNetwork } from "@/lib/blockchain/network";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   BriefcaseBusiness,
   Gavel,
   History,
+  House,
   LayoutGrid,
-  Menu,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
   Scale,
-  Settings2,
+  UserRound,
+  Wallet,
 } from "lucide-react";
 import { useConnection } from "wagmi";
 import { Logo } from "./brand";
 import { useUi } from "./providers";
-import { Button, Notice } from "./ui";
-import { Dialog } from "./dialog";
+import { Button, ButtonLink, Notice } from "./ui";
 import { SwitchNetworkButton, walletNetwork } from "./wallet";
 import { useBackendAuth } from "./auth-provider";
 import { backendRequest, type BackendProfile } from "@/lib/auth-client";
 import { useVerifiedDeployment } from "@/lib/blockchain/hooks/use-protocol";
 import { describeError, shortenAddress } from "@/lib/blockchain/errors";
 import { localChain } from "@/lib/blockchain/config";
+import {
+  setSidebarCollapsed,
+  useSidebarCollapsed,
+} from "@/lib/sidebar-preference";
 
 const navigation = [
   { href: "/dashboard", title: "Overview", icon: LayoutGrid },
@@ -33,36 +40,9 @@ const navigation = [
   { href: "/transactions", title: "Transactions", icon: History },
 ];
 function isActive(pathname: string, href: string) {
+  if (href === "/projects")
+    return pathname === href || /^\/projects\/(?!new)/.test(pathname);
   return pathname === href || pathname.startsWith(`${href}/`);
-}
-function Navigation({ onNavigate }: { onNavigate?: () => void }) {
-  const pathname = usePathname();
-  return (
-    <nav aria-label="Workspace navigation" className="workspace-nav">
-      {navigation.map(({ href, title, icon: Icon }) => (
-        <Link
-          href={href}
-          key={href}
-          onClick={onNavigate}
-          className={`nav-link ${isActive(pathname, href) ? "active" : ""}`}
-          aria-current={isActive(pathname, href) ? "page" : undefined}
-        >
-          <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
-          {title}
-        </Link>
-      ))}
-      <p className="nav-section">Account</p>
-      <Link
-        href="/settings"
-        onClick={onNavigate}
-        className={`nav-link ${isActive(pathname, "/settings") ? "active" : ""}`}
-        aria-current={isActive(pathname, "/settings") ? "page" : undefined}
-      >
-        <Settings2 size={17} strokeWidth={1.8} aria-hidden="true" />
-        Settings
-      </Link>
-    </nav>
-  );
 }
 /** The signed-in user's saved display name, when one exists. */
 export function useProfile() {
@@ -74,7 +54,10 @@ export function useProfile() {
     gcTime: 0,
   });
 }
-function initials(name: string | undefined, address: string | undefined) {
+export function initials(
+  name: string | undefined,
+  address: string | undefined,
+) {
   const parts = name?.trim().split(/\s+/).filter(Boolean) ?? [];
   if (parts.length)
     return parts
@@ -84,70 +67,77 @@ function initials(name: string | undefined, address: string | undefined) {
       .toUpperCase();
   return address ? address.slice(2, 4).toUpperCase() : "TL";
 }
-function AccountCard({ onNavigate }: { onNavigate?: () => void }) {
-  const { address, chainId } = useConnection();
+/** Compact network indicator; the no-real-value disclosure lives on sign-in and Profile. */
+export function NetworkPill() {
+  const { chainId } = useConnection();
+  const onNetwork = chainId === localChain.id;
+  return (
+    <span
+      className="network-pill"
+      title={`${walletNetwork(chainId)}${onNetwork ? (isLocalNetwork ? " · development network" : " · test network") : ""}`}
+    >
+      <span
+        className={`net-dot ${onNetwork ? "" : "warn"}`}
+        aria-hidden="true"
+      />
+      {onNetwork
+        ? isLocalNetwork
+          ? "Local"
+          : activeNetwork.name
+        : walletNetwork(chainId)}
+    </span>
+  );
+}
+function AccountFooter() {
+  const { address } = useConnection();
   const { openWallet } = useUi();
   const auth = useBackendAuth();
   const router = useRouter();
   const profile = useProfile();
   const name = profile.data?.profile.display_name?.trim();
-  const onNetwork = chainId === localChain.id;
   return (
     <div className="account-card" aria-label="Signed-in account">
-      <div className="account-row">
+      <Link
+        href="/settings"
+        className="account-row"
+        data-tip={name || "Profile"}
+      >
         <span className="avatar" aria-hidden="true">
           {initials(name, address)}
         </span>
-        <div className="min-w-0">
+        <span className="min-w-0 nav-label">
           <span className="account-name">
             {name || (address ? shortenAddress(address) : "Wallet")}
           </span>
-          <span className="account-meta">
-            <span className={`net-dot ${onNetwork ? "" : "warn"}`} />
-            {walletNetwork(chainId)}
-          </span>
-        </div>
-      </div>
+          <NetworkPill />
+        </span>
+      </Link>
       <div className="account-actions">
         <Button
           variant="secondary"
           size="sm"
           aria-label="Manage wallet"
-          onClick={() => {
-            onNavigate?.();
-            openWallet();
-          }}
+          data-tip="Wallet"
+          onClick={openWallet}
         >
-          Wallet
+          <Wallet size={14} aria-hidden="true" />
+          <span className="nav-label">Wallet</span>
         </Button>
         <Button
           variant="ghost"
           size="sm"
           disabled={auth.busy}
+          data-tip="Sign out"
           onClick={async () => {
-            onNavigate?.();
             await auth.logout();
             router.replace("/sign-in");
           }}
         >
-          Sign out
+          <LogOut size={14} aria-hidden="true" />
+          <span className="nav-label">Sign out</span>
         </Button>
       </div>
     </div>
-  );
-}
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
-  return (
-    <>
-      <Navigation onNavigate={onNavigate} />
-      <div className="sidebar-bottom">
-        <AccountCard onNavigate={onNavigate} />
-        <p className="dev-badge">
-          {isLocalNetwork ? "Local network" : `${activeNetwork.name} testnet`} ·
-          MockUSD has no real value
-        </p>
-      </div>
-    </>
   );
 }
 /** One place for network/deployment problems instead of repeating them per page. */
@@ -158,8 +148,8 @@ export function DeploymentNotice() {
     return (
       <Notice tone="warning" title="Wrong network" className="global-notice">
         <p>
-          Your wallet is on {walletNetwork(deployment.chainId)}. Reads and
-          transactions are paused until you switch.
+          Your wallet is on {walletNetwork(deployment.chainId)}. Switch to
+          continue.
         </p>
         <div className="mt-2">
           <SwitchNetworkButton />
@@ -196,58 +186,136 @@ export function DeploymentNotice() {
   if (!deployment.readable)
     return (
       <p role="status" className="small text-muted global-notice">
-        Verifying the local network and contracts…
+        Verifying network…
       </p>
     );
   return null;
 }
+/** Mobile and tablet: five destinations with a central Create action. */
+function BottomNav() {
+  const pathname = usePathname();
+  const items = [
+    { href: "/dashboard", title: "Home", icon: House },
+    { href: "/projects", title: "Projects", icon: BriefcaseBusiness },
+    { href: "/projects/new", title: "Create", icon: Plus, create: true },
+    { href: "/disputes", title: "Disputes", icon: Gavel },
+    { href: "/settings", title: "Profile", icon: UserRound },
+  ];
+  return (
+    <nav className="bottom-nav" aria-label="Primary">
+      {items.map(({ href, title, icon: Icon, create }) => {
+        const active = create
+          ? pathname === href
+          : isActive(pathname, href) ||
+            (href === "/settings" &&
+              ["/juror", "/transactions"].some((p) => isActive(pathname, p)));
+        return (
+          <Link
+            key={href}
+            href={href}
+            className={`bottom-nav-item ${create ? "create" : ""} ${active ? "active" : ""}`}
+            aria-current={active ? "page" : undefined}
+            aria-label={create ? "Create project" : undefined}
+          >
+            <span className="bottom-nav-icon">
+              <Icon
+                size={create ? 22 : 21}
+                strokeWidth={create ? 2.4 : 1.9}
+                aria-hidden="true"
+              />
+            </span>
+            {!create && <span className="bottom-nav-label">{title}</span>}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+function TopBar() {
+  const { address } = useConnection();
+  const { openWallet } = useUi();
+  const profile = useProfile();
+  return (
+    <header className="topbar">
+      <Logo />
+      <div className="topbar-end">
+        <NetworkPill />
+        <button
+          type="button"
+          className="avatar avatar-button"
+          aria-label="Manage wallet"
+          onClick={openWallet}
+        >
+          {initials(profile.data?.profile.display_name, address)}
+        </button>
+      </div>
+    </header>
+  );
+}
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const [mobile, setMobile] = useState(false);
+  const pathname = usePathname();
+  const collapsed = useSidebarCollapsed();
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <aside className="sidebar">
+      <aside className="sidebar" id="workspace-sidebar">
         <div className="sidebar-brand">
           <Logo />
+          <button
+            type="button"
+            className="sidebar-toggle"
+            aria-controls="workspace-sidebar"
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            data-tip={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={() => setSidebarCollapsed(!collapsed)}
+          >
+            {collapsed ? (
+              <PanelLeftOpen size={18} strokeWidth={1.8} aria-hidden="true" />
+            ) : (
+              <PanelLeftClose size={18} strokeWidth={1.8} aria-hidden="true" />
+            )}
+          </button>
         </div>
-        <SidebarContent />
+        <ButtonLink href="/projects/new" className="sidebar-cta">
+          <Plus size={16} aria-hidden="true" />
+          <span className="nav-label">New project</span>
+        </ButtonLink>
+        <nav aria-label="Workspace navigation" className="workspace-nav">
+          {[
+            ...navigation,
+            { href: "/settings", title: "Profile", icon: UserRound },
+          ].map(({ href, title, icon: Icon }) => (
+            <Link
+              href={href}
+              key={href}
+              className={`nav-link ${isActive(pathname, href) ? "active" : ""}`}
+              aria-current={isActive(pathname, href) ? "page" : undefined}
+              data-tip={title}
+            >
+              <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+              <span className="nav-label">{title}</span>
+            </Link>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <AccountFooter />
+        </div>
       </aside>
       <div className="app-body">
-        <header className="topbar">
-          <div className="topbar-start">
-            <Button
-              className="icon-button"
-              variant="ghost"
-              aria-label="Open navigation"
-              onClick={() => setMobile(true)}
-            >
-              <Menu size={20} />
-            </Button>
-            <Logo />
-          </div>
-        </header>
+        <TopBar />
         <main id="main" className="app-main">
           <DeploymentNotice />
-          {children}
-          <footer className="app-footer">
-            TrustLayer ·{" "}
-            {isLocalNetwork
-              ? "Development network"
-              : `${activeNetwork.name} test network`}
-            . MockUSD has no monetary value.
-          </footer>
+          {/* Keyed by route: only a navigation replays the entrance, never a
+              background refetch. Providers live above the shell. */}
+          <div key={pathname} className="page-enter">
+            {children}
+          </div>
         </main>
+        <BottomNav />
       </div>
-      <Dialog
-        open={mobile}
-        onClose={() => setMobile(false)}
-        title="Navigation"
-        drawer
-      >
-        {mobile && <SidebarContent onNavigate={() => setMobile(false)} />}
-      </Dialog>
     </div>
   );
 }

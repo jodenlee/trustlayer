@@ -383,10 +383,10 @@ export function PrivateFiles({
       <div>
         {!compact && <h3 className="small">{heading}</h3>}
         <p className="field-hint">
-          Private to the parties{disputeId !== undefined ? " and jurors" : ""}.
-          PDF, PNG, JPEG or text, up to{" "}
+          Private{disputeId !== undefined ? " to parties and jurors" : ""} ·
+          PDF, PNG, JPEG or text up to{" "}
           {Math.round((files.data?.maxBytes ?? 10 * 1024 * 1024) / 1024 / 1024)}{" "}
-          MiB. Downloads are checked against their SHA-256 fingerprint.
+          MiB
         </p>
       </div>
       {canUpload && (
