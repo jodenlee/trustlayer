@@ -1705,7 +1705,10 @@ a.row-title:hover {
     grid-template-columns: minmax(0, 1fr) 288px;
   }
 }
-@media (max-width: 1023px) {
+/* Navigation mode: mobile (phones, touch-first tablets). */
+@media (max-width: 599px),
+  (max-width: 1023px) and (hover: none),
+  (max-width: 1023px) and (pointer: coarse) {
   .sidebar {
     display: none;
   }
@@ -1731,6 +1734,9 @@ a.row-title:hover {
     padding: 28px 28px
       calc(var(--bottom-nav) + 40px + env(safe-area-inset-bottom));
   }
+}
+/* Layout below the wide desktop width, whatever the navigation mode. */
+@media (max-width: 1023px) {
   .btn {
     min-height: 44px;
   }
@@ -1877,18 +1883,49 @@ a.row-title:hover {
 }
 
 /* ---------- UI 2.0: navigation, profile, transaction lifecycle ---------- */
-.network-pill {
+/* Network identity: icon + name, no pill. Neutral on the served network;
+   warning colour (with the wallet's actual network) otherwise. */
+.net-id {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  min-width: 0;
   max-width: 100%;
-  padding: 2px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-3);
   color: var(--text-2);
   font-size: 12px;
   font-weight: 550;
+  line-height: 1.3;
   white-space: nowrap;
+}
+.net-id > svg,
+.net-id-eth {
+  flex: none;
+  color: var(--text-3);
+}
+.net-id-eth {
+  display: inline-grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+}
+.net-id-eth svg {
+  display: block;
+}
+.net-id--warn,
+.net-id--warn > svg {
+  color: var(--warning);
+}
+.net-id--off,
+.net-id--off > svg {
+  color: var(--text-3);
+}
+/* Sidebar account card: identity, a hairline, then the actions. */
+.account-card .account-actions {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.account-card .net-id {
+  margin-top: 2px;
 }
 .topbar-end {
   display: flex;
@@ -2126,7 +2163,9 @@ a.row-title:hover {
     transition: none;
   }
 }
-@media (max-width: 1023px) {
+@media (max-width: 599px),
+  (max-width: 1023px) and (hover: none),
+  (max-width: 1023px) and (pointer: coarse) {
   .bottom-nav {
     display: grid;
   }
@@ -2202,7 +2241,8 @@ a.row-title:hover {
 .account-actions .btn svg {
   flex: none;
 }
-@media (min-width: 1024px) {
+@media (min-width: 1024px),
+  (min-width: 600px) and (hover: hover) and (pointer: fine) {
   .sidebar {
     overflow: hidden;
   }
@@ -2214,25 +2254,25 @@ a.row-title:hover {
   :root[data-sidebar-animating] .app-body {
     transition: margin-left 220ms var(--ease);
   }
-  :root[data-sidebar="collapsed"] {
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto]) {
     --sidebar: var(--sidebar-collapsed);
   }
   /* Content reclaims part of the released width (readable line lengths). */
-  :root[data-sidebar="collapsed"] .app-main {
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto]) .app-main {
     max-width: 1280px;
   }
-  :root[data-sidebar="collapsed"] .sidebar {
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto]) .sidebar {
     padding: 22px 12px 16px;
     overflow: visible;
   }
-  :root[data-sidebar="collapsed"] .sidebar-brand {
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto]) .sidebar-brand {
     flex-direction: column;
     gap: 14px;
     padding: 2px 0 18px;
   }
-  :root[data-sidebar="collapsed"] .logo-word,
-  :root[data-sidebar="collapsed"] .sidebar .nav-label,
-  :root[data-sidebar="collapsed"] .sidebar .network-pill {
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto]) .logo-word,
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto]) .sidebar .nav-label,
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto]) .sidebar .net-id {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -2240,35 +2280,48 @@ a.row-title:hover {
     clip: rect(0 0 0 0);
     white-space: nowrap;
   }
-  :root[data-sidebar="collapsed"] .sidebar-cta,
-  :root[data-sidebar="collapsed"] .nav-link {
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto]) .sidebar-cta,
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto]) .nav-link {
     justify-content: center;
     gap: 0;
     padding: 0;
   }
-  :root[data-sidebar="collapsed"] .sidebar-cta {
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto]) .sidebar-cta {
     margin: 0 0 18px;
   }
-  :root[data-sidebar="collapsed"] .account-card {
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto]) .account-card {
     padding: 8px 0;
     border: 0;
     background: transparent;
     box-shadow: none;
     justify-items: center;
   }
-  :root[data-sidebar="collapsed"] .account-actions {
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto])
+    .account-card
+    .account-actions {
+    padding-top: 8px;
+  }
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto]) .account-actions {
     grid-template-columns: 1fr;
   }
-  :root[data-sidebar="collapsed"] .account-actions .btn {
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto])
+    .account-actions
+    .btn {
     width: 40px;
     padding: 0;
   }
   /* Accessible names stay in the DOM; tooltips mirror them for pointers. */
-  :root[data-sidebar="collapsed"] .sidebar [data-tip] {
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto])
+    .sidebar
+    [data-tip] {
     position: relative;
   }
-  :root[data-sidebar="collapsed"] .sidebar [data-tip]::after {
-    content: attr(data-tip);
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto])
+    .sidebar
+    [data-tip]::after {
+    /* Visual-only tooltip: empty alt text keeps it out of the accessible name
+       (the visually hidden label already names the control). */
+    content: attr(data-tip) / "";
     position: absolute;
     top: 50%;
     left: calc(100% + 10px);
@@ -2287,16 +2340,25 @@ a.row-title:hover {
       opacity 140ms var(--ease),
       transform 140ms var(--ease);
   }
-  :root[data-sidebar="collapsed"] .sidebar [data-tip]:hover::after,
-  :root[data-sidebar="collapsed"] .sidebar [data-tip]:focus-visible::after {
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto])
+    .sidebar
+    [data-tip]:hover::after,
+  :root:is([data-sidebar="collapsed"], [data-sidebar-auto])
+    .sidebar
+    [data-tip]:focus-visible::after {
     opacity: 1;
     transform: translate(0, -50%);
   }
 }
-@media (max-width: 1023px) {
+@media (max-width: 599px),
+  (max-width: 1023px) and (hover: none),
+  (max-width: 1023px) and (pointer: coarse) {
   .sidebar-toggle {
     display: none;
   }
+}
+:root[data-sidebar-auto] .sidebar-toggle {
+  display: none;
 }
 
 /* Soft page entrance: content only; shell and navigation stay still.
@@ -2551,5 +2613,13 @@ a.row-title:hover {
       :has(input, textarea, select)
     ):hover {
     transform: translateY(-1px);
+  }
+}
+
+/* Compact desktop (e.g. a wallet side panel narrows the window): the sidebar
+   stays as a 72px rail and nothing reserves space for a bottom bar. */
+@media (min-width: 600px) and (max-width: 1023px) and (hover: hover) and (pointer: fine) {
+  .app-main {
+    padding: 28px 24px 48px;
   }
 }

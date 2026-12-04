@@ -12,6 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Dialog } from "./dialog";
 import { Button, Hash, KeyValue, Notice } from "./ui";
+import { NetworkIdentity } from "./network-identity";
 import { localChain } from "@/lib/blockchain/config";
 import { describeError } from "@/lib/blockchain/errors";
 import { useBackendAuth } from "./auth-provider";
@@ -153,7 +154,10 @@ export function WalletDialog({
                 label: "Account",
                 value: <Hash value={connection.address} label="Copy address" />,
               },
-              { label: "Network", value: walletNetwork(connection.chainId) },
+              {
+                label: "Network",
+                value: <NetworkIdentity chainId={connection.chainId} long />,
+              },
               {
                 label: "Session",
                 value: auth.session ? "Signed in" : "Not signed in",

@@ -1,5 +1,4 @@
 "use client";
-import { activeNetwork, isLocalNetwork } from "@/lib/blockchain/network";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -26,7 +25,7 @@ import { useBackendAuth } from "./auth-provider";
 import { backendRequest, type BackendProfile } from "@/lib/auth-client";
 import { useVerifiedDeployment } from "@/lib/blockchain/hooks/use-protocol";
 import { describeError, shortenAddress } from "@/lib/blockchain/errors";
-import { localChain } from "@/lib/blockchain/config";
+import { NetworkIdentity } from "./network-identity";
 import {
   setSidebarCollapsed,
   useSidebarCollapsed,
@@ -67,25 +66,11 @@ export function initials(
       .toUpperCase();
   return address ? address.slice(2, 4).toUpperCase() : "TL";
 }
-/** Compact network indicator; the no-real-value disclosure lives on sign-in and Profile. */
-export function NetworkPill() {
-  const { chainId } = useConnection();
-  const onNetwork = chainId === localChain.id;
+/** The connected wallet's network, via the shared network identity. */
+export function NetworkPill({ long = false }: { long?: boolean }) {
+  const { chainId, isConnected } = useConnection();
   return (
-    <span
-      className="network-pill"
-      title={`${walletNetwork(chainId)}${onNetwork ? (isLocalNetwork ? " · development network" : " · test network") : ""}`}
-    >
-      <span
-        className={`net-dot ${onNetwork ? "" : "warn"}`}
-        aria-hidden="true"
-      />
-      {onNetwork
-        ? isLocalNetwork
-          ? "Local"
-          : activeNetwork.name
-        : walletNetwork(chainId)}
-    </span>
+    <NetworkIdentity chainId={chainId} connected={isConnected} long={long} />
   );
 }
 function AccountFooter() {

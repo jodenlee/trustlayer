@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "@fontsource-variable/inter";
 import "./globals.css";
 import { Providers } from "@/components/providers";
-import { SIDEBAR_KEY } from "@/lib/sidebar-key";
+import { SIDEBAR_BOOT_SCRIPT } from "@/lib/sidebar-key";
 export const metadata: Metadata = {
   title: {
     default: "TrustLayer",
@@ -17,15 +17,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    // The sidebar preference is applied before first paint (no layout flash);
-    // React never renders this attribute, so hydration is unaffected.
+    // Sidebar preference and automatic compact mode are applied before first
+    // paint (no layout flash); React never renders these attributes, so
+    // hydration is unaffected.
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try{if(localStorage.getItem("${SIDEBAR_KEY}")==="collapsed")document.documentElement.dataset.sidebar="collapsed"}catch(e){}`,
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: SIDEBAR_BOOT_SCRIPT }} />
       </head>
       <body>
         <Providers>{children}</Providers>
